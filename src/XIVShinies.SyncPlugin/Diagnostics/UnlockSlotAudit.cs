@@ -12,10 +12,11 @@ namespace XIVShinies.SyncPlugin.Diagnostics;
 /// Audits how much of an unlockable sheet the game's unlock bitmask can actually answer for.
 /// </summary>
 /// <remarks>
-/// A collection may declare itself complete only when the game answers for every row the server's
-/// catalog may hold; this checks that claim rather than assuming it. The mount and minion id-space
-/// bullet in <c>docs/api-contract.md</c> says what the answer means on the wire. Reached from
-/// <c>/shinies dumpslots</c>; the answer goes to the plugin log, not the screen.
+/// A collection that sweeps a sheet may declare itself complete only while the game answers for the
+/// rows its claim rests on (see <c>CategoryInfo.EnumeratesCompleteDomain</c>); this checks that
+/// rather than assuming it. The mount and minion id-space bullet in <c>docs/api-contract.md</c> says
+/// what the answer means on the wire. Reached from <c>/shinies dumpslots</c>; the answer goes to the
+/// plugin log, not the screen.
 /// </remarks>
 internal static class UnlockSlotAudit
 {

@@ -24,6 +24,7 @@ public class CategoryKeysTests
         [nameof(CategoryKeys.Items)] = "items",
         [nameof(CategoryKeys.Minions)] = "minions",
         [nameof(CategoryKeys.Mounts)] = "mounts",
+        [nameof(CategoryKeys.OccultBlueMagic)] = "occultBlueMagic",
         [nameof(CategoryKeys.OccultProgression)] = "occultProgression",
         [nameof(CategoryKeys.OccultRecords)] = "occultRecords",
         [nameof(CategoryKeys.OrchestrionRolls)] = "orchestrionRolls",

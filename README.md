@@ -36,10 +36,10 @@ that list only then.
 
 Everything else travels with the periodic full sync, or immediately when you press
 **Sync now**: **Tracked items** (the item counts that prove relic progress), **Quest
-progress**, **Triple Triad cards**, **Triple Triad NPCs**, **Occult records**, **Gear & glamour
-storage** and **Character appearance**. **Phantom jobs** are read by any full sync (login,
-periodic or Sync now) that runs while you are inside the
-Occult Crescent, and your knowledge level once you open the review window at Jeffroy. **Tamed
+progress**, **Triple Triad cards**, **Triple Triad NPCs**, **Occult records**, **Phantom
+Blue Mage spells**, **Gear & glamour storage** and **Character appearance**. **Phantom jobs** are
+read by any full sync (login, periodic or Sync now) that runs while you are inside the Occult
+Crescent, and your knowledge level once you open the review window at Jeffroy. **Tamed
 beasts** upload within
 seconds of a change being read, when you talk to the Crucible's NPC or open your Master's
 Bestiary. **Achievement progress** and your knowledge level go up with the next sync, or on their
@@ -65,6 +65,7 @@ switch on (the live Occult tracker starts on; everything else starts off):
 - **Phantom job levels and experience**, read while you are inside the Occult Crescent, and
   your **knowledge level** when you open the review window yourself
 - Discovered **occult record** IDs
+- Learned **Phantom Blue Mage spell** IDs
 - Bestiary numbers of the **beasts you have tamed** as a beastmaster, and **each one's rank**,
   recorded when you talk to the NPC at the Crucible of the Unbroken's entrance. Your Master's
   Bestiary is read when you open it too: it confirms the whole set and adds any beast the NPC's
@@ -100,14 +101,17 @@ switch on (the live Occult tracker starts on; everything else starts off):
 - **Crucible runs**, if you switch the sharing on (it starts off, and nothing turns it on but
   you): from the beasts you pick at the Crucible of the Unbroken's entrance until you leave a
   board, what the Crucible's windows show between fights (the board, your beasts, bag, tokens,
-  treasure, loot, shop offers and results), your own HP, and the HP of each beast you call out
-  (fights included, sent once each fight is over), each stamped with when and where it was read or
-  closed, filling in your run on the site. On a board it also checks in regularly, fights included,
-  and says when you leave. During a fight the only thing read about your run is which beast you
-  have out and its HP, sent once the fight is over: nothing is read from the Crucible's windows or
-  your own HP until then, and nothing about damage, actions or the battle log is ever read. Enemies
-  are skipped: nothing about them is sent beyond how many your run beat and the points they were
-  worth, as the results screen shows them. Nothing about other players is read or sent
+  treasure, loot, shop offers and results), which beast you pick to feed, your own HP, and the HP of
+  each beast you call out (fights included, sent once each fight is over), each stamped with when
+  and where it was read or closed, filling in your run on the site. On a board it also checks in
+  regularly, fights included, and says when you leave. During a fight the only thing read about
+  your run is which beast you have out and its HP, sent once the fight is over: nothing is read
+  from the Crucible's windows or your own HP until then, and nothing about damage, actions or the
+  battle log is ever read. Enemies are skipped: nothing about them is sent beyond how many your run
+  beat and the points they were worth, as the results screen shows them. To tell which beast you
+  feed, the plugin notes the row you click in the team window and which button you press on a
+  yes/no prompt while that window is open, never what the prompt says. Nothing about other players
+  is read or sent
 
 The gear and appearance collections are read only once XIV Shinies offers them; until then
 neither is read or sent, and the settings show each as not offered (or, before XIV Shinies has

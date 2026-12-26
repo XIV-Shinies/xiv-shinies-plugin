@@ -43,6 +43,9 @@ public static class CategoryKeys
     /// <summary>Phantom job levels and EXP, and the optional knowledge-level sighting.</summary>
     public const string OccultProgression = "occultProgression";
 
+    /// <summary>Learned Phantom Blue Mage spell IDs.</summary>
+    public const string OccultBlueMagic = "occultBlueMagic";
+
     /// <summary>Discovered occult record IDs.</summary>
     public const string OccultRecords = "occultRecords";
 

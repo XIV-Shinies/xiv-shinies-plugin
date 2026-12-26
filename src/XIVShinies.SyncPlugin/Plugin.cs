@@ -76,8 +76,8 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFateTable FateTable { get; private set; } = null!;
 
     /// <summary>
-    /// Game-window lifecycle events, for passively reading the knowledge level from the occult review
-    /// window and the bestiary from the Master's Bestiary window, each only when the user opens it.
+    /// Passive window events: the occult review window and the Master's Bestiary, read as the user opens
+    /// them, the Crucible's windows, read as the game draws or closes them, and a feed's click and answer.
     /// </summary>
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
 

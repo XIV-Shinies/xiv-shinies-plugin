@@ -9,31 +9,44 @@ using XIVShinies.SyncPlugin.Diagnostics;
 namespace XIVShinies.SyncPlugin.Beastmaster.Crucible;
 
 /// <summary>
-/// Reads the Crucible's windows as the game draws and closes them for the player, and reports each
-/// reading and close. Every call arrives on the game's main thread.
+/// Reads the Crucible's windows as the game draws and closes them, follows the team window's feed
+/// picks, and reports each reading and close. Every call arrives on the game's main thread.
 /// </summary>
 /// <remarks>
 /// Purely passive: it opens, navigates and clicks nothing, and reads a window only when the game draws
 /// it, when it closes, or when the caller asks for one already open, never while the sharing is off or
-/// during a fight. Only what a window's reader names is looked at, and the board's enemy rows are
-/// skipped by their type. A window's values are still whole as it closes, so it is read once more and
-/// that reading goes with the close (see <see cref="CrucibleFeed.Close"/>).
+/// during a fight. Only what a window's reader names is looked at, plus a team-window click's row and a
+/// yes/no prompt's button number, and the board's enemy rows are skipped by their type. A window's
+/// values are still whole as it closes, so it is read once more and that reading goes with the close
+/// (see <see cref="CrucibleFeed.Close"/>).
 /// </remarks>
 // Window values are raw pointers into game memory, so every access is guarded by hand.
 internal sealed unsafe class CrucibleObserver : IDisposable
 {
+    /// <summary>The game's yes/no prompt, which the team window raises to confirm a feed or a rest.</summary>
+    /// <remarks>
+    /// Invites and trades use it too and can name another player, so only the button pressed is read.
+    /// </remarks>
+    private const string Prompt = "SelectYesno";
+
     private readonly IAddonLifecycle addonLifecycle;
     private readonly IGameGui gameGui;
     private readonly ICondition condition;
     private readonly Func<bool> isSharing;
     private readonly Action<string, CrucibleSnapshot> onRead;
-    private readonly Action<string, CrucibleSnapshot?> onClosed;
+    private readonly Action<string, CrucibleSnapshot?, int?> onClosed;
     private readonly CrucibleNames names;
     private readonly IPluginLog log;
 
     /// <summary>
-    /// Which read failures have been logged in full. Open windows keep redrawing, so a repeating fault
-    /// would otherwise be logged on every redraw.
+    /// Follows the team window's row clicks and the yes/no prompt's answers, since the feed window's
+    /// values do not change when a familiar is picked.
+    /// </summary>
+    private readonly CrucibleFeedPick feedPick = new();
+
+    /// <summary>
+    /// Which failures have been logged in full. Open windows keep redrawing, so a repeating fault would
+    /// otherwise be logged on every redraw.
     /// </summary>
     private readonly RepeatedFailures readFailures = new();
 
@@ -42,7 +55,7 @@ internal sealed unsafe class CrucibleObserver : IDisposable
     /// <param name="onRead">Takes each reading, with the name of the window it came from.</param>
     /// <param name="onClosed">
     /// Takes the name of each window that closed, with the window as read at the close, or null when
-    /// it could not be read then.
+    /// it could not be read then, and the row a team window's pick confirmed, or null.
     /// </param>
     /// <param name="names">Resolves the results screen's drawn names to ids.</param>
     public CrucibleObserver(
@@ -51,7 +64,7 @@ internal sealed unsafe class CrucibleObserver : IDisposable
         ICondition condition,
         Func<bool> isSharing,
         Action<string, CrucibleSnapshot> onRead,
-        Action<string, CrucibleSnapshot?> onClosed,
+        Action<string, CrucibleSnapshot?, int?> onClosed,
         CrucibleNames names,
         IPluginLog log)
     {
@@ -72,6 +85,12 @@ internal sealed unsafe class CrucibleObserver : IDisposable
             AddonEvent.PostRequestedUpdate, CrucibleWindows.CompleteAtOpen, OnRedrawn);
         addonLifecycle.RegisterListener(AddonEvent.PreClose, CrucibleWindows.Closing, OnClosing);
         addonLifecycle.RegisterListener(AddonEvent.PreFinalize, CrucibleWindows.Closing, OnClosing);
+
+        // Before the game handles the input: a Yes on the prompt closes the team window as it is handled.
+        addonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, CrucibleWindows.Team, OnTeamInput);
+        addonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, Prompt, OnPromptInput);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup, Prompt, OnPromptOpened);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, Prompt, OnPromptClosed);
     }
 
     /// <summary>Unregisters everything the constructor wired.</summary>
@@ -83,6 +102,10 @@ internal sealed unsafe class CrucibleObserver : IDisposable
             AddonEvent.PostRequestedUpdate, CrucibleWindows.CompleteAtOpen, OnRedrawn);
         addonLifecycle.UnregisterListener(AddonEvent.PreClose, CrucibleWindows.Closing, OnClosing);
         addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, CrucibleWindows.Closing, OnClosing);
+        addonLifecycle.UnregisterListener(AddonEvent.PreReceiveEvent, CrucibleWindows.Team, OnTeamInput);
+        addonLifecycle.UnregisterListener(AddonEvent.PreReceiveEvent, Prompt, OnPromptInput);
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, Prompt, OnPromptOpened);
+        addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, Prompt, OnPromptClosed);
     }
 
     /// <summary>
@@ -109,6 +132,9 @@ internal sealed unsafe class CrucibleObserver : IDisposable
         }
     }
 
+    /// <summary>Forgets any click or answer noted for a feed pick.</summary>
+    public void ForgetPick() => feedPick.TakeConfirmedRow();
+
     /// <summary>True while the character is in combat, when nothing is read.</summary>
     private bool InCombat => condition[ConditionFlag.InCombat];
 
@@ -130,10 +156,15 @@ internal sealed unsafe class CrucibleObserver : IDisposable
 
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
+        // Taken first, so no pick outlives its window, even one closed while the sharing is off.
         // A gate that cannot be asked counts as closed, so nothing is read or sent.
+        int? confirmedRow = null;
         bool sharing;
         try
         {
+            if (args.AddonName == CrucibleWindows.Team)
+                confirmedRow = feedPick.TakeConfirmedRow();
+
             sharing = isSharing();
         }
         catch (Exception ex)
@@ -163,13 +194,86 @@ internal sealed unsafe class CrucibleObserver : IDisposable
 
         try
         {
-            onClosed(args.AddonName, atClose);
+            onClosed(args.AddonName, atClose, confirmedRow);
         }
         catch (Exception ex)
         {
             Report(ex, args.AddonName);
         }
     }
+
+    /// <summary>Notes a click on a row of the team window's list.</summary>
+    private void OnTeamInput(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            // The event type is tested first: the window raises an event for every hover and focus.
+            if (args is not AddonReceiveEventArgs input
+                || (AtkEventType)input.AtkEventType != AtkEventType.ListItemClick
+                || !isSharing() || InCombat)
+            {
+                return;
+            }
+
+            var data = (AtkEventData*)input.AtkEventData;
+            int? row = data == null ? null : data->ListItemData.SelectedIndex;
+            feedPick.Clicked(row, Environment.TickCount64);
+        }
+        catch (Exception ex)
+        {
+            ReportPick(ex);
+        }
+    }
+
+    /// <summary>Notes a yes/no prompt opening while the team window is open.</summary>
+    private void OnPromptOpened(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            if (isSharing() && !InCombat && TeamWindowOpen)
+                feedPick.PromptOpened(args.Addon.Address, Environment.TickCount64);
+        }
+        catch (Exception ex)
+        {
+            ReportPick(ex);
+        }
+    }
+
+    /// <summary>Notes which button answers a yes/no prompt while the team window is open.</summary>
+    private void OnPromptInput(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            if (args is not AddonReceiveEventArgs input
+                || (AtkEventType)input.AtkEventType != AtkEventType.ButtonClick
+                || !isSharing() || InCombat || !TeamWindowOpen)
+            {
+                return;
+            }
+
+            feedPick.Answered(args.Addon.Address, input.EventParam);
+        }
+        catch (Exception ex)
+        {
+            ReportPick(ex);
+        }
+    }
+
+    /// <summary>Notes a yes/no prompt closing; it reads nothing from it, so it needs no gate.</summary>
+    private void OnPromptClosed(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            feedPick.PromptClosed(args.Addon.Address);
+        }
+        catch (Exception ex)
+        {
+            ReportPick(ex);
+        }
+    }
+
+    /// <summary>True while the team window exists, shown or hidden.</summary>
+    private bool TeamWindowOpen => !gameGui.GetAddonByName(CrucibleWindows.Team).IsNull;
 
     /// <summary>
     /// Reads a window and reports the reading, if there is one (see <see cref="ReadSnapshot"/>).
@@ -193,12 +297,18 @@ internal sealed unsafe class CrucibleObserver : IDisposable
         return CrucibleWindows.Read(windowName, values, names);
     }
 
-    /// <summary>Logs a read failure: in full the first time, a line when it repeats.</summary>
-    private void Report(Exception ex, string windowName)
+    private void Report(Exception ex, string windowName) =>
+        LogFailure(ex, $"Could not read the Crucible window {windowName}");
+
+    // Names no window: the prompt is the game's own and may be about something else.
+    private void ReportPick(Exception ex) => LogFailure(ex, "Could not follow a Crucible feed pick");
+
+    /// <summary>Logs a failure: in full the first time, a debug line when it repeats.</summary>
+    private void LogFailure(Exception ex, string failure)
     {
         if (readFailures.IsFirstSighting(ex))
-            log.Error(ex, $"Could not read the Crucible window {windowName}.");
+            log.Error(ex, $"{failure}.");
         else
-            log.Debug(ex, $"Could not read the Crucible window {windowName} again.");
+            log.Debug(ex, $"{failure} again.");
     }
 }

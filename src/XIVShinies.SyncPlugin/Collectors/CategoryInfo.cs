@@ -54,14 +54,14 @@ public sealed record CategoryInfo
     public bool UsesItemManifest { get; init; }
 
     /// <summary>
-    /// True when a successful read answers for every candidate the server's catalog may hold, so the
-    /// collection may declare itself complete on the wire. False, the default, is always safe.
+    /// True when a successful read answers for every catalog candidate whose absence the server may take as
+    /// evidence, so the collection may declare itself complete on the wire. False, the default, is safe.
     /// </summary>
     /// <remarks>
     /// The claim turns an id's absence into evidence about the user's own data (see
     /// <see cref="Api.SyncRequest.CollectionScopes"/>), so it must be true;
     /// <c>CompletenessDeclarationTests</c> pins which collections make it. Sweeping a whole game sheet is
-    /// not enough: the read must question every catalog candidate or read a source that already is the
+    /// not enough: the read must question every such candidate or read a source that already is the
     /// character's complete set, and <c>TripleTriadNpcCollector</c> declines for lack of that. A
     /// collection readable only after a player action also needs each pass to earn the claim (see
     /// <c>TamedBeastCollector</c>), and the empty-list floor (see

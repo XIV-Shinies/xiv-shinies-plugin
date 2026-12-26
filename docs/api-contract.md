@@ -110,6 +110,7 @@ Values are read per request, so a flipped kill switch reaches the plugin on its 
     "items": true,
     "minions": true,
     "mounts": true,
+    "occultBlueMagic": true,
     "occultProgression": true,
     "occultRecords": true,
     "orchestrionRolls": true,
@@ -258,6 +259,7 @@ request without it is rejected with **413**. Maximum body size is **1 MiB** by d
     "quests": [65575, 66216], // Quest Excel row ids == the server's Quest.id
     "items": [{"id": 7851, "count": 1, "hqCount": 2, "fresh": true}],
     "questSequences": {"70991": 3}, // active journal sequence byte per manifested quest
+    "occultBlueMagic": [49086, 49087, 49089, 49091], // Action row ids of the learned Phantom Blue Mage spells
     "occultProgression": { // phantom jobs keyed by MKDSupportJob row id (0 = Freelancer, real)
       "jobs": {"0": {"exp": 1200, "level": 4}},
       "knowledge": {"level": 40, "observedAt": "2026-08-12T20:00:00Z"} // optional sighting
@@ -288,7 +290,8 @@ request without it is rejected with **413**. Maximum body size is **1 MiB** by d
     }
   },
   "collectionScopes": { // optional — per-category completeness; omitted key/object == "partial"
-    "orchestrionRolls": "full", // "full" | "partial"
+    "occultBlueMagic": "full", // "full" | "partial"
+    "orchestrionRolls": "full",
     "tripleTriadCards": "full"
   },
   "itemSources": { // optional — how each storage source was read this pass
@@ -452,6 +455,21 @@ Field constraints:
   game's `SeenLore` list IS the character's complete seen-set, readable anywhere, so the
   category declares itself `"full"` (see the `collectionScopes` bullet below). Storage is
   sticky insert-only, and uncataloged ids drop under the catalog-trailing rule.
+- **Phantom Blue Mage spells.** `occultBlueMagic` carries the `Action` row ids of the Phantom Blue
+  Mage spells the character has learned, as `IUnlockState.IsActionUnlocked` answers. The game
+  answers anywhere once the character is loaded, in or out of the Occult Crescent and under any
+  phantom job. The domain is every `Action` row with `ClassJob` -1, `ClassJobCategory` 142 and a
+  non-zero `UnlockLink`, matched that way so a spell a patch adds needs no plugin release. That
+  is six spells: Occult Missile (49086), Occult Aqua Breath (49087), Occult Mighty Guard (49088),
+  Occult Aero II (49089), Occult White Wind (49090) and Occult Aero III (49091). The other phantom
+  jobs' actions share that category and have no link; one that gains a link would match too. Never
+  send **Occult Aero** (49085): every Phantom Blue Mage starts with it, so it has no unlock link and
+  the game always answers no; the server counts it as learned without being told. Nor the copies
+  enemies cast (such as 47163 and 49795), which have no link either. A replaced spell stays learned:
+  Occult Aero II keeps its unlock after Occult Aero III. The category declares itself `"full"`:
+  Occult Aero is the one spell in the server's catalog the read does not answer for, and the server
+  never takes its absence as evidence (see the `collectionScopes` bullet below). Storage is sticky
+  insert-only, and an id that matches no spell learned from an enemy is dropped with a warning.
 - **`tamedBeasts` id space & semantics.** Entries are objects, not bare ids: `{"number": n}`,
   where `n` is the bestiary number — the `XBMPet` sheet row id (1–50), which is what the
   server's catalog is keyed on. `rank` (1–25) and `battlehorn` (1–3) are accepted alongside
@@ -602,6 +620,7 @@ Field constraints:
   "storedSequences": 1, // present iff questSequences survived the strip and stored; NEW observations this upload (0 = all already known)
   "storedProgression": 3, // present iff occultProgression survived and stored; jobs whose value ADVANCED (knowledge not counted)
   "storedRecords": 5, // present iff occultRecords survived and stored; NEW sticky rows this upload
+  "storedBlueMagic": 1, // present iff occultBlueMagic survived and stored; NEW sticky rows this upload
   "storedAchievementProgress": 2, // present iff achievementProgress survived and stored; rows created, changed or confirmed
   "storedGlamour": 412, // present iff glamour survived and stored; known pieces the snapshot holds
   "storedAppearance": true // present iff appearance survived and was processed; false = not applied
@@ -626,9 +645,9 @@ it has never heard of arrives intact and a server that names fewer causes no err
 - These three keys, like the two categories, come only from a server that implements them (see
   **Kill switches** under `/config`).
 
-`itemCounts`, `storedSequences`, `storedProgression`, `storedRecords`, `storedGlamour` and
-`storedAppearance` are informational, like `written`: the plugin ignores them — no plugin
-logic may branch on them.
+`itemCounts`, `storedSequences`, `storedProgression`, `storedRecords`, `storedBlueMagic`,
+`storedGlamour` and `storedAppearance` are informational, like `written`: the plugin ignores them —
+no plugin logic may branch on them.
 `storedAchievementProgress` is the one `stored…` key the plugin acts on: its presence confirms the
 store, so the readings that upload carried are not sent again (see the `achievementProgress`
 bullet). The achievement progress store is best-effort: its failure never fails the upload, and only
@@ -741,17 +760,20 @@ plugin release. Like the occult tracker it is small, frequent and duty-scoped, a
 consent toggle (off by default, and outside "Turn on new collections automatically"). A server
 whose `/config` carries no `crucibleRuns` block does not have this endpoint; the client must
 stay silent then. The server's schema is **strict**: a key it does not name fails the whole
-upload with 400 `invalid_payload`, and so does a named key that is missing.
+upload with 400 `invalid_payload`, and so does a named key that is missing, `team.pickedPetId`
+aside (see below).
 
 **What the client may read, and must never read.** Only what the game shows the player, and
 only while the character is out of combat: board progress, the player's own familiars, the
 player's own bag and tokens, treasure, loot and shop offers, the results screen, and the local
 character's own HP. The one exception is the familiar the player has out: its HP is read during
 fights too, from the game's record of the local player's own pet (its data id and HP alone), and
-goes up only once the fight is over. Never the battle log or chat, the object table, statuses,
-damage, or anything about an enemy (its name, stats, weaknesses or state). A client skips the board
-window's enemy rows by their record type, and the results screen's beaten counts are score
-figures, not enemy data.
+goes up only once the fight is over. The one input read is for a feed pick: the row the player
+clicks in the team window and the button pressed on a yes/no prompt while that window is open,
+never the prompt's text. Never the battle log or chat, the object table, statuses, damage, or
+anything about an enemy (its name, stats, weaknesses or state). A client skips the board window's
+enemy rows by their record type, and the results screen's beaten counts are score figures, not
+enemy data.
 
 #### Request
 
@@ -799,7 +821,7 @@ carrying every kind, with fifteen familiars in the team window, is about 6 KB; t
 | Kind | Window | Fields |
 | --- | --- | --- |
 | `board` | `XBMStageDetailList` | `view` 0 (the entrance, before entering), 1 (the whole board), 2 (scoped to the piece being played); `pieces[]` each `nodeIndex` with `progress` 0 not reached, 1 cleared, 2 the branch not taken; `currentNodeIndex` in view 2, else null; `closed`. |
-| `team` | `XBMPetParty` | `mode` 0 roster pick, 1 browse, 2 lineup, 3 feed, 4 campsite, 5 Blessed Horn; `itemId` (the feed or horn) in modes 3 and 5, else null; `familiars[]` each `petId` (the `XBMPet` row), `place` 0–2 or 3 for none, `hp`, `rank` as drawn with `rankSynced`, `feedItemIds` (up to five), `resting`; `closed`. Mode 0 lists only the counted picks, in pick order. |
+| `team` | `XBMPetParty` | `mode` 0 roster pick, 1 browse, 2 lineup, 3 feed, 4 campsite, 5 Blessed Horn; `itemId` (the feed or horn) in modes 3 and 5, else null; `familiars[]` each `petId` (the `XBMPet` row), `place` 0–2 or 3 for none, `hp`, `rank` as drawn with `rankSynced`, `feedItemIds` (up to five), `resting`; `closed`; `pickedPetId` on a `closed` mode 3 snapshot only (see below). Mode 0 lists only the counted picks, in pick order. |
 | `bag` | `XBMContentsMainHUD` | `tokens`; `itemIds` (one per filled item slot, so an item in two slots appears twice); `gearIds`. No `closed`: the HUD stays open. |
 | `offer` | `XBMContentsTreasure`, `XBMContentsBooty`, `XBMContentsItemShop` | `source` `treasure`, `loot` or `shop`; `tokens`; `tokensEarned` on loot, else null; `offers[]` each `itemId`, plus `price`, `discounted` and `bought` on the shop only; `closed`. |
 | `results` | `XBMResult` | `degree` 0–3, or null; `rankIndex` 0 (Apprentice) to 8 (Legendary), or null; `score` as the numbers on screen, where `remainingHp` is the HP the run ended on; `bonuses[]` each `bonusId` (an `XBMScoreBonus` row id, or null) with `points`; `familiars[]` each `petId`, `rankBefore`, `rankAfter`, `expBefore`, `expAfter`. |
@@ -810,7 +832,17 @@ carrying every kind, with fifteen familiars in the team window, is about 6 KB; t
   `bonusId` are always present, as `null` where they do not apply or did not resolve. The three
   shop fields are absent from a treasure or loot offer, and `closed` from a `bag`, `results`,
   `self` or `familiars`, not null. Every list is present, empty where it holds nothing
-  (`observations: []` on a heartbeat or a leave, `feedItemIds: []`).
+  (`observations: []` on a heartbeat or a leave, `feedItemIds: []`). `pickedPetId` is present on
+  every `closed` mode 3 snapshot, as `null` when it names no familiar (see below), since a client
+  that reads no picks leaves it out; it is absent from every other, where the server refuses a
+  familiar.
+- **`pickedPetId`** names the familiar the player picked and confirmed in a feed window, as its
+  `XBMPet` row, or `null`. A pick is a click on a row, then Yes on the yes/no prompt that click
+  opens; a No, or a prompt closed unanswered, leaves the window open for another click. The row is
+  the one clicked just before the prompt opened, and the window's rows are its familiars in
+  `familiars[]` order. `null` means no pick was confirmed (a cancel, or a No then a close), its row
+  could not be read, or the window lists no familiar in that row. The server takes it as a hint,
+  which a later `team` reading outweighs.
 - **`familiars`** carries the HP of the familiars the player had out. The game's record holds only
   the familiar that is out, updated every three seconds, so the client reads it once a second,
   fights included, and keeps each familiar's last reading. No `familiars` snapshot is taken during a
@@ -859,7 +891,8 @@ carrying every kind, with fifteen familiars in the team window, is about 6 KB; t
     any other observation under 148;
   - a `heartbeat` or `leave` whose `observations` is not empty;
   - a non-null `currentNodeIndex` outside view 2, a non-null `team.itemId` outside modes 3 and
-    5, or a non-null `offer.tokensEarned` outside `loot`.
+    5, a non-null `team.pickedPetId` on anything but a `closed` mode 3 snapshot, or a non-null
+    `offer.tokensEarned` outside `loot`.
 - **`enter`** (zoning into a board) carries a baseline: `bag` and `self`, plus every window open
   at that moment. The same baseline goes up as a `change` when the client starts or reloads
   inside a board. A kind not yet read when the `enter` goes is left out and follows as a
@@ -1020,8 +1053,9 @@ players.
 - **`collectionScopes` — the one way absence becomes meaningful in an id list.** (`glamour`, a
   current-holdings snapshot rather than an id list, has its own rules.) A category's list
   normally proves only what IS present. Declaring it `"full"` asserts *this array is the
-  character's complete set for this category at upload time* — send it only when the
-  collector genuinely enumerated its whole domain and got an answer for every candidate.
+  character's complete set for this category at upload time*, less any entry the server never
+  takes as missing (Occult Aero; see the Phantom Blue Mage spells note above) — send it only when
+  the collector genuinely enumerated its whole domain and got an answer for every candidate.
   `"partial"`, or omitting the key or object, is always safe: it simply carries no
   evidence of absence. The server **never infers** completeness (a short list is
   indistinguishable from a small collection). An `unlock` upload is a delta and should
@@ -1034,8 +1068,9 @@ players.
   and ignored. In this plugin the claim is declared per collection on
   `CategoryInfo.EnumeratesCompleteDomain` and carried through to the `CollectResult` — except
   `tamedBeasts`, which additionally requires the pass to have earned it (see its id-space bullet).
-  A category may only declare `"full"` when its collector can enumerate everything the
-  **server's catalog** may contain, not merely everything the game will answer for —
+  A category may only declare `"full"` when its collector can enumerate everything in the
+  **server's catalog** whose absence the server may take as evidence, not merely everything the
+  game will answer for —
   `tripleTriadNpcs` withholds the claim for exactly that reason (see the **Triple Triad id
   spaces** note above, which describes the opponents the game keeps no beaten flag for). More categories declare `"full"` than the server acts on; a declaration the server
   records and ignores still has to be honest, because the server may begin acting on it
@@ -1048,7 +1083,8 @@ players.
   an id the catalog does not know is dropped and never becomes markable. That skew analysis is
   per-catalog, and has been done for these two. The other declaring categories rest on their own
   argument — for the sheet-backed ones, that the game answers for every sheet row the catalog
-  draws from — documented beside each `CategoryInfo` in the plugin's collector registry.
+  draws from, Occult Aero aside (see the Phantom Blue Mage spells note above) — documented beside
+  each `CategoryInfo` in the plugin's collector registry.
 - **`acquiredAt` timestamps.** An `unlock`-triggered upload stamps the upload moment as the
   acquisition time for every category in it. Snapshot uploads (`interval`/`login`/`manual`)
   stamp the upload time for achievements, minions, mounts, and Triple Triad cards, for

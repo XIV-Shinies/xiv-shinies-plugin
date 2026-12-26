@@ -79,7 +79,8 @@ src/XIVShinies.SyncPlugin/            the plugin
   Glamour/                            glamour snapshot builder and wire shape (pure)
   Appearance/                         appearance snapshot builder and customize byte names (pure)
   Achievements/                       achievement progress readings, held until the website stores them
-  Occult/                             live Occult Crescent tracker, knowledge-level observer
+  Occult/                             live Occult Crescent tracker, knowledge-level observer, Phantom Blue
+                                      Mage spell filter
   Beastmaster/                        tamed beasts from the Master's Bestiary and the Crucible NPC's
                                       rank record; Crucible/ run sharing
   Onboarding/                         first-run wizard steps, token checks
@@ -314,9 +315,9 @@ list never carries it, `PayloadCaps` retracts it from a category it had to trunc
 `SyncPayloadBuilder` withholds every declaration on an `unlock`
 upload, and that same builder drops a declaration for a category the payload does not actually
 carry. Nothing is ever unmarked — but the claim is made about the user's own data, so it must be
-true. Claim it only when the collector can enumerate everything
-the **server's catalog** may hold, not merely everything the game will answer for; `false` (the
-default) is always safe. `TripleTriadNpcCollector` is the worked example of declining it.
+true. Claim it only when the collector can enumerate everything in the **server's catalog** whose
+absence the server may take as evidence, not merely everything the game will answer for; `false`
+(the default) is always safe. `TripleTriadNpcCollector` is the worked example of declining it.
 
 The declaration lives on `CategoryInfo`, which is Dalamud-free, so `CompletenessDeclarationTests`
 can pin the exact set of declaring categories: it fails both when a category stops declaring and
