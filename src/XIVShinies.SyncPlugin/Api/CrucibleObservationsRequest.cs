@@ -12,6 +12,7 @@ namespace XIVShinies.SyncPlugin.Api;
 /// The server's schema is strict: an unknown key fails the whole upload, and so does a missing one.
 /// So a key the contract shows as <c>null</c> is written as an explicit <c>null</c> (the
 /// <c>JsonIgnoreCondition.Never</c> properties below), where the shared serializer would leave it out.
+/// <c>pickedPetId</c> is the one key that may be missing (see <see cref="CruciblePickedPet"/>).
 /// </remarks>
 public sealed record CrucibleObservationsRequest
 {
@@ -109,7 +110,23 @@ public sealed record CrucibleTeamObservation : CrucibleObservation
 
     /// <summary>The familiars the window listed, in its order.</summary>
     public required IReadOnlyList<CrucibleFamiliarUpload> Familiars { get; init; }
+
+    /// <summary>
+    /// The familiar picked and confirmed in a feed window, on its closing snapshot only. Null leaves
+    /// the key out of every other snapshot, which carries no pick; the server refuses a familiar there.
+    /// </summary>
+    [JsonConverter(typeof(CruciblePickedPetConverter))]
+    public CruciblePickedPet? PickedPetId { get; init; }
 }
+
+/// <summary>
+/// The <c>pickedPetId</c> value: the picked familiar's <c>XBMPet</c> row, or null when the window
+/// closed with no pick the plugin can name (see <see cref="CrucibleFeedPick"/>).
+/// </summary>
+/// <remarks>
+/// A wrapper, so the key can be left out (no wrapper) or sent as an explicit null (no row inside).
+/// </remarks>
+public sealed record CruciblePickedPet(uint? PetId);
 
 /// <summary>One of the player's familiars in the team window.</summary>
 public sealed record CrucibleFamiliarUpload

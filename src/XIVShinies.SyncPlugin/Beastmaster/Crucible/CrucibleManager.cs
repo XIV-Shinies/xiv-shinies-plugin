@@ -447,13 +447,13 @@ internal sealed class CrucibleManager : IDisposable
 
     /// <summary>
     /// Feeds in a window's close, with the window as read at the close, or null when it could not be
-    /// read then.
+    /// read then, and the row a team window's pick confirmed, or null.
     /// </summary>
-    private void OnWindowClosed(string windowName, CrucibleSnapshot? atClose)
+    private void OnWindowClosed(string windowName, CrucibleSnapshot? atClose, int? confirmedRow)
     {
         var now = timeProvider.GetUtcNow();
         Follow(now);
-        var outcome = feed.Close(windowName, now, atClose);
+        var outcome = feed.Close(windowName, now, atClose, confirmedRow);
 
         // A close with no remembered reading, as on a window's second close event, logs nothing.
         if (outcome != CrucibleCloseOutcome.NoOpening)
@@ -471,10 +471,11 @@ internal sealed class CrucibleManager : IDisposable
         log.Debug("Crucible run sharing stood down; what was waiting is discarded.");
     }
 
-    /// <summary>Forgets the visit, the queue and every remembered reading.</summary>
+    /// <summary>Forgets the visit, the queue, every remembered reading and any feed pick.</summary>
     private void Discard()
     {
         feed.Reset();
+        observer.ForgetPick();
         familiarTracker.Reset();
         wasInCombat = false;
         rejectionReported = false;

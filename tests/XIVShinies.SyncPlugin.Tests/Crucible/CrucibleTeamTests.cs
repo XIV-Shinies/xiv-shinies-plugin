@@ -18,6 +18,7 @@ public class CrucibleTeamTests
     // Offsets within one familiar record.
     private const int Rank = 0;
     private const int Icon = 1;
+    private const int Name = 3;
     private const int HpText = 4;
     private const int CurrentHp = 5;
     private const int MaxHp = 6;
@@ -270,6 +271,17 @@ public class CrucibleTeamTests
     {
         var values = WindowFixture.Load("petparty-mode2-lineup-picked.json");
         values[Count] = AddonValue.FromInteger(11);
+
+        Assert.Null(CrucibleTeam.Read(values));
+    }
+
+    // A feed pick names its familiar by row, so an empty place among the counted ones would shift it.
+    [Fact]
+    public void An_empty_place_among_a_feed_windows_familiars_refuses_the_reading()
+    {
+        var values = WindowFixture.Load("petparty-mode3-feed.json");
+        values[FirstRecord + Name] = AddonValue.Unreadable;
+        values[Count] = AddonValue.FromInteger(values[Count].Number!.Value - 1);
 
         Assert.Null(CrucibleTeam.Read(values));
     }

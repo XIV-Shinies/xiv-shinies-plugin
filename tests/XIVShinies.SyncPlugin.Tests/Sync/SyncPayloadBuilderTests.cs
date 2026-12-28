@@ -200,8 +200,7 @@ public class SyncPayloadBuilderTests
         Assert.Null(request.ItemSources);
     }
 
-    // "full" says the list is the character's complete set, the one declaration that makes an absent
-    // id meaningful (the site's disputed manual marks). The key is one the plugin does not know: a
+    // SyncRequest.CollectionScopes says what "full" claims. The key is one the plugin does not know: a
     // scope is generic collector self-description, like the facts.
     [Fact]
     public void A_complete_enumeration_is_declared_full_on_a_snapshot_upload()

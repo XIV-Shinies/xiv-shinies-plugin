@@ -125,29 +125,33 @@ public sealed class CrucibleFeed
     /// </summary>
     /// <remarks>
     /// The snapshot is the window as read at the close, its final state, since values can change
-    /// without a redraw: a purchase, a pick, loot taken. The last admitted reading stands in when the
-    /// close could not be read or its territory refuses that read. A window with no admitted reading
-    /// since it opened, or that sends no closing snapshot, adds nothing.
+    /// without a redraw: a purchase, a roster pick, loot taken. The last admitted reading stands in
+    /// when the close could not be read or its territory refuses that read. A window with no admitted
+    /// reading since it opened, or that sends no closing snapshot, adds nothing.
     /// </remarks>
     /// <param name="now">The moment it closed.</param>
     /// <param name="atClose">
     /// Makes a snapshot of the window as read at the close; null when it could not be read then.
     /// </param>
+    /// <param name="confirmedRow">
+    /// The row a team window's pick confirmed, or null; only a closing feed snapshot carries it (see
+    /// <see cref="CrucibleFeedPick.ApplyTo"/>).
+    /// </param>
     /// <returns>Which reading went up, for the caller's log.</returns>
     public CrucibleCloseOutcome Close(
-        string windowName, DateTimeOffset now, CrucibleSnapshot? atClose = null)
+        string windowName, DateTimeOffset now, CrucibleSnapshot? atClose = null, int? confirmedRow = null)
     {
         if (!lastReadings.Remove(windowName, out var last))
             return CrucibleCloseOutcome.NoOpening;
 
-        var lastReading = last.Snapshot(now, true);
+        var lastReading = CrucibleFeedPick.ApplyTo(last.Snapshot(now, true), confirmedRow);
         if (atClose is null)
         {
             Offer(lastReading, last.Territory, now);
             return CrucibleCloseOutcome.LastReading;
         }
 
-        var readAtClose = atClose(now, true);
+        var readAtClose = CrucibleFeedPick.ApplyTo(atClose(now, true), confirmedRow);
         if (!CrucibleTerritories.Admits(readAtClose, last.Territory))
         {
             Offer(lastReading, last.Territory, now);

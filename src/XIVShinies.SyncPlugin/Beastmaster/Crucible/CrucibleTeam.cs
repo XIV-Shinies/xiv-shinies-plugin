@@ -133,8 +133,8 @@ public static class CrucibleTeam
             // A place with no name holds no familiar.
             if (string.IsNullOrEmpty(values[record + NameOffset].Text))
             {
-                // Every counted roster place holds a pick.
-                if (mode == CrucibleTeamMode.RosterPick)
+                // Every counted roster place holds a pick, and a feed pick finds its familiar by place.
+                if (place < count && mode is CrucibleTeamMode.RosterPick or CrucibleTeamMode.Feed)
                     return null;
 
                 continue;

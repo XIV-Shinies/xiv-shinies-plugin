@@ -13,15 +13,15 @@ namespace XIVShinies.SyncPlugin.Tests.Collectors;
 public class CompletenessDeclarationTests
 {
     /// <summary>
-    /// The collections whose collector gets an answer for every candidate the server's catalog may
-    /// hold. Each one's reasoning sits beside its <see cref="CategoryInfo"/> in
-    /// <see cref="CollectorRegistry"/>.
+    /// The collections allowed to claim a complete read. Each one's reasoning, and any catalog id its read
+    /// cannot answer for, sits beside its <see cref="CategoryInfo"/> in <see cref="CollectorRegistry"/>.
     /// </summary>
     private static readonly HashSet<string> Declaring = new()
     {
         CategoryKeys.Achievements,
         CategoryKeys.Minions,
         CategoryKeys.Mounts,
+        CategoryKeys.OccultBlueMagic,
         CategoryKeys.OccultRecords,
         CategoryKeys.OrchestrionRolls,
         CategoryKeys.Quests,

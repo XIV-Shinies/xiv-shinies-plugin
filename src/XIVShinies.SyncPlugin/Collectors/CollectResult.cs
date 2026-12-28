@@ -236,8 +236,8 @@ public sealed record CollectResult
     public bool WasCollected => SkipReason is null && Facts is not null;
 
     /// <summary>
-    /// True when these facts claim to be the character's complete set for the category, sent as its
-    /// <c>"full"</c> scope (see <see cref="Api.SyncRequest.CollectionScopes"/>).
+    /// True when these facts claim a complete read of the category, sent as its <c>"full"</c> scope (see
+    /// <see cref="Api.SyncRequest.CollectionScopes"/>).
     /// </summary>
     /// <remarks>
     /// Only <see cref="Ids"/> and <see cref="TamedBeasts"/> take the claim, passed on from

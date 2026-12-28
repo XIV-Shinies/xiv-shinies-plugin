@@ -65,10 +65,11 @@ public sealed record SyncRequest
     /// or null when there is nothing to declare. An omitted key means "partial" on the server.
     /// </summary>
     /// <remarks>
-    /// The one way an id's absence from a list becomes meaningful: <c>"full"</c> asserts the list is
-    /// the character's complete set, so the server may surface a manual mark the list contradicts. The
-    /// server never infers completeness, so an undeclared upload carries no evidence of absence. Each
-    /// collection declares its own and the builder passes it through, so nothing branches on a name.
+    /// The one way an id's absence from a list becomes meaningful: <c>"full"</c> asserts a complete read
+    /// (see <see cref="CollectionScopeValues.Full"/>), so the server may surface a manual mark the list
+    /// contradicts. The server never infers completeness, so an undeclared upload carries no evidence of
+    /// absence. Each collection declares its own and the builder passes it through, so nothing branches
+    /// on a name.
     /// </remarks>
     public Dictionary<string, string>? CollectionScopes { get; init; }
 
@@ -89,7 +90,10 @@ public sealed record SyncRequest
 /// </summary>
 public static class CollectionScopeValues
 {
-    /// <summary>This list is the character's complete set for its category at upload time.</summary>
+    /// <summary>
+    /// The read was complete, so an id missing from the list may count as evidence (see
+    /// <see cref="Collectors.CategoryInfo.EnumeratesCompleteDomain"/>).
+    /// </summary>
     public const string Full = "full";
 
     /// <summary>

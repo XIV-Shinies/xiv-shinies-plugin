@@ -6,9 +6,8 @@ using Lumina.Excel;
 namespace XIVShinies.SyncPlugin.Collectors;
 
 /// <summary>
-/// Collects the IDs of every row in a game sheet the local player has unlocked or completed, for any
-/// sheet <c>IUnlockState</c> answers for, such as quests, mounts, minions, achievements, orchestrion
-/// rolls and Triple Triad cards.
+/// Collects the IDs of every row in a game sheet, or in one part of it, the local player has unlocked
+/// or completed, for any sheet <c>IUnlockState</c> answers for, such as quests, mounts and minions.
 /// </summary>
 /// <typeparam name="TRow">The sheet's row type, such as <c>Quest</c> or <c>Mount</c>.</typeparam>
 /// <remarks>
@@ -27,6 +26,8 @@ public sealed class ExcelUnlockCollector<TRow> : ICollector, IUnlockAware
 
     private readonly Func<TRow, bool> isUnlocked;
 
+    private readonly Func<TRow, bool>? isCandidate;
+
     private readonly Func<string?>? precondition;
 
     private readonly CategoryInfo info;
@@ -42,13 +43,18 @@ public sealed class ExcelUnlockCollector<TRow> : ICollector, IUnlockAware
     /// requested from the server, or null. A skip omits the category, which the server reads as "not
     /// read this time".
     /// </param>
+    /// <param name="isCandidate">
+    /// True for a row of this collection, when the collection is only part of its sheet; null takes every
+    /// row.
+    /// </param>
     public ExcelUnlockCollector(
         CategoryInfo info,
         IDataManager dataManager,
         IFramework framework,
         Func<TRow, uint> rowId,
         Func<TRow, bool> isUnlocked,
-        Func<string?>? precondition = null)
+        Func<string?>? precondition = null,
+        Func<TRow, bool>? isCandidate = null)
     {
         this.info = info;
         this.dataManager = dataManager;
@@ -56,6 +62,7 @@ public sealed class ExcelUnlockCollector<TRow> : ICollector, IUnlockAware
         this.rowId = rowId;
         this.isUnlocked = isUnlocked;
         this.precondition = precondition;
+        this.isCandidate = isCandidate;
     }
 
     /// <inheritdoc/>
@@ -90,8 +97,10 @@ public sealed class ExcelUnlockCollector<TRow> : ICollector, IUnlockAware
     public bool UploadsOnUnlock => info.UploadsOnUnlock;
 
     /// <inheritdoc/>
-    // Each collector recognizes only its own sheet, so routing an unlock needs no category branch.
-    public bool Handles(RowRef rowRef) => rowRef.Is<TRow>();
+    // Each collector recognizes only its own rows, so routing an unlock needs no category branch.
+    public bool Handles(RowRef rowRef) => isCandidate is null
+        ? rowRef.Is<TRow>()
+        : rowRef.TryGetValue<TRow>(out var row) && isCandidate(row);
 
     /// <inheritdoc/>
     // Ignores the context: no server manifest scopes a sheet.
@@ -118,7 +127,7 @@ public sealed class ExcelUnlockCollector<TRow> : ICollector, IUnlockAware
         var ids = new List<uint>();
         foreach (var row in sheet)
         {
-            if (isUnlocked(row))
+            if ((isCandidate is null || isCandidate(row)) && isUnlocked(row))
                 ids.Add(rowId(row));
         }
 

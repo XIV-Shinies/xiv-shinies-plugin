@@ -41,8 +41,8 @@ public class PluginSettings
     public bool ShareOccultInstanceState { get; set; } = true;
 
     /// <summary>
-    /// True while the user shares Crucible runs with the website's run companion: what the Crucible's
-    /// windows show out of combat, the character's and familiar's HP, and an empty check-in on a board.
+    /// True while the user shares Crucible runs with the website's run companion: the Crucible's windows
+    /// out of combat, feed picks, the character's and familiars' HP, and an empty check-in on a board.
     /// </summary>
     /// <remarks>
     /// The familiar's HP is read during fights too, and sent once each fight is over. Off by default,

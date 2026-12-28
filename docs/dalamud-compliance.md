@@ -11,7 +11,7 @@ response fields) and a field-by-field contract conformance audit.
 
 | Rule | How this plugin complies | Where |
 |---|---|---|
-| **Local player only** — never collect account IDs or data of other player characters, in any form, regardless of intended use (ban-enforced) | Only the local player is read: identity via `IPlayerState`, unlocks via `IUnlockState`, and the character itself via `Control.GetLocalPlayer()`, which takes no index and is not the object table. None of these exposes another player's data. **No object-table or party-list access exists anywhere in the codebase.** Seven surfaces use an API that *could* expose another player; see **Where "local player only" is load-bearing**. | `Sync/CharacterIdentity.cs`, `Collectors/ItemCollector.cs`, `Collectors/GlamourCollector.cs`, `Collectors/StorageSources.cs`, `Collectors/AppearanceCollector.cs`, `Occult/OccultInstanceReader.cs`, `Collectors/OccultProgressionCollector.cs`, `Collectors/OccultRecordsCollector.cs`, `Occult/KnowledgeObserver.cs`, `Beastmaster/TamedBeastObserver.cs`, `Beastmaster/Crucible/CrucibleObserver.cs`, `Beastmaster/Crucible/CrucibleManager.cs` |
+| **Local player only** — never collect account IDs or data of other player characters, in any form, regardless of intended use (ban-enforced) | Only the local player is read: identity via `IPlayerState`, unlocks via `IUnlockState`, and the character itself via `Control.GetLocalPlayer()`, which takes no index and is not the object table. None of these exposes another player's data. **No object-table or party-list access exists anywhere in the codebase.** Eight surfaces use an API that *could* expose another player; see **Where "local player only" is load-bearing**. | `Sync/CharacterIdentity.cs`, `Collectors/ItemCollector.cs`, `Collectors/GlamourCollector.cs`, `Collectors/StorageSources.cs`, `Collectors/AppearanceCollector.cs`, `Occult/OccultInstanceReader.cs`, `Collectors/OccultProgressionCollector.cs`, `Collectors/OccultRecordsCollector.cs`, `Occult/KnowledgeObserver.cs`, `Beastmaster/TamedBeastObserver.cs`, `Beastmaster/Crucible/CrucibleObserver.cs`, `Beastmaster/Crucible/CrucibleManager.cs` |
 | **Hash player identifiers client-side** | The ContentId and the player's own retainer ids are SHA-256-hashed on the machine with a fixed byte representation, so each digest is stable across sessions. The raw ids never travel, are never logged and are never persisted. Verified in-game for the ContentId: logs and config contain no raw value. | `Sync/ContentIdHash.cs`, `Glamour/RetainerIdHash.cs`, `Glamour/RetainerRoster.cs` |
 | **HTTPS only, trusted CA, DNS hostname (never a raw IP)** | The backend URL is normalized and validated before any request: raw IPs are refused in every spelling (including the numeric and hex encodings the OS still resolves), plain HTTP is refused except for loopback development, and auto-redirects are off so the token cannot be handed to an unvalidated host. Production uses a Let's Encrypt certificate. A response body over a few MB is refused before it is buffered, so a hostile backend cannot exhaust the game's memory. | `Api/BackendUrl.cs`, `Api/ApiClient.cs` |
 | **Backend URL user-overridable** | The base URL is a persisted setting, overridable in the plugin's config file (deliberately no UI). Because the token goes to whatever host is configured, a non-default backend also needs an acknowledgment flag in the same file; until it is set, no request leaves (unit-tested). Saving a different token drops the previous token's `/config` and holds syncs until the new token's answers, so one account's switches never govern another's uploads. User-facing text that says where data goes or where the user must act names the configured host, both identity-disclosure cards included, and the profile link opens it; the masthead tagline (the manifest's punchline) and brand link keep the official name, as neither names the sync target. | `PluginSettings.BaseUrl`, `Api/ApiClient.cs`, `SyncManager.NotifyTokenChanged`, `tests/…/ApiClientTests.cs` |
@@ -31,8 +31,8 @@ response fields) and a field-by-field contract conformance audit.
 - **Hashing is a hard requirement.** Dalamud phrases client-side hashing as a recommendation
   ("whenever feasible, plugins should hash…"); this project treats it as non-negotiable.
 - **Monotonic writes.** A category that could not be read is omitted, never sent empty, so no
-  partial upload can erase anything. A completeness declaration, made only for a collection whose
-  read covers the site's whole catalog, is the one way an absent id gains meaning, and only as
+  partial upload can erase anything. A completeness declaration, made only where the read covers
+  every catalog entry the site checks, is the one way an absent id gains meaning, and only as
   "worth your review": the server unmarks nothing. Gear & glamour storage is the deliberate
   exception: it reports current holdings, so for a place read as current a missing piece reads as
   gone. The plugin keeps that honest by omitting any container it did not read, withholding the
@@ -70,6 +70,10 @@ response fields) and a field-by-field contract conformance audit.
     character's own HP; in a fight, only its own pet's data id and HP (`IBuddyList.PetBuddy`),
     never its `GameObject`, an object-table lookup. Nothing in the plugin subscribes to chat or log
     messages.
+  - **Crucible feed picks** (`CrucibleObserver`): the row the player clicks in the team window, and
+    the button number pressed on the game-wide yes/no prompt (`SelectYesno`), only while that window
+    is open, the sharing is on and the character is out of combat. Such a prompt can carry another
+    player's name (an invite, a trade), so its text is never read.
 - **What each upload carries.** Each category sits behind its own opt-in, and its consent line
   names what it sends.
   - **Every upload:** the hashed ContentId, the character's name and home world (to match the
@@ -98,8 +102,8 @@ response fields) and a field-by-field contract conformance audit.
   upload marks leaving:
   - **Board:** the view, the piece being played, and each piece's progress.
   - **Team:** the window's mode; each of the player's own familiars with its HP, rank (and whether
-    the board capped it), feeds eaten, lineup place and whether it is resting; and the feed or horn
-    being given.
+    the board capped it), feeds eaten, lineup place and whether it is resting; the feed or horn
+    being given; and, as a feed window closes, the familiar picked and confirmed in it.
   - **Bag:** the token balance and the item and gear ids.
   - **Offers:** whether treasure, loot or shop, the token balance and each offered item; on a shop
     its price, discount and whether it was bought; on loot, the tokens the fight paid.

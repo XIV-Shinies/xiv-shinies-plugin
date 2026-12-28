@@ -881,7 +881,7 @@ internal sealed class SyncManager : IDisposable
     }
 
     /// <summary>
-    /// The local player unlocked something. Routes it to the collector that owns that sheet.
+    /// The local player unlocked something. Routes it to the collector that owns that row.
     /// </summary>
     /// <remarks>
     /// It names no category: each collector says whether the row is its own. Routing rather than

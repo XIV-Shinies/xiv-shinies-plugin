@@ -5,6 +5,9 @@ using XIVShinies.SyncPlugin.Achievements;
 using XIVShinies.SyncPlugin.Beastmaster;
 using XIVShinies.SyncPlugin.Occult;
 
+// A reader would take "Action" alone for System's delegate.
+using ActionSheet = Lumina.Excel.Sheets.Action;
+
 namespace XIVShinies.SyncPlugin.Collectors;
 
 /// <summary>
@@ -249,6 +252,23 @@ public static class CollectorRegistry
         EnumeratesCompleteDomain = true,
     };
 
+    private static readonly CategoryInfo OccultBlueMagic = new()
+    {
+        Key = CategoryKeys.OccultBlueMagic,
+        DisplayName = "Phantom Blue Mage spells",
+        Section = OccultSection,
+        WhatGetsSent = "The ID numbers of the Phantom Blue Mage spells you have learned.",
+
+        // Without the reason, the one spell never reported reads as a broken sync.
+        Details =
+            "Occult Aero is never reported: every Phantom Blue Mage starts with it, so the game keeps " +
+            "no record of learning it. " + HostPlaceholder.Token + " already counts it as learned.",
+
+        // The game answers for every spell in the catalog but Occult Aero, which the server counts as
+        // learned whatever is sent. UploadsOnUnlock stays off: the game is not known to announce these.
+        EnumeratesCompleteDomain = true,
+    };
+
     private static readonly CategoryInfo TamedBeasts = new()
     {
         Key = CategoryKeys.TamedBeasts,
@@ -415,6 +435,16 @@ public static class CollectorRegistry
 
             // Readable anywhere: the client-persisted list is the seen-set, so no visit or sheet walk.
             new OccultRecordsCollector(OccultRecords, framework),
+
+            // Only part of the Action sheet; see PhantomBlueMageSpells. Readable anywhere, under any job.
+            new ExcelUnlockCollector<ActionSheet>(
+                OccultBlueMagic,
+                dataManager,
+                framework,
+                row => row.RowId,
+                unlockState.IsActionUnlocked,
+                isCandidate: row => PhantomBlueMageSpells.IsLearnable(
+                    row.ClassJob.RowId, row.ClassJobCategory.RowId, row.UnlockLink.RowId)),
 
             // Reads no game state during a pass: the observer captures facts as the player opens the
             // bestiary. See TamedBeastCollector.

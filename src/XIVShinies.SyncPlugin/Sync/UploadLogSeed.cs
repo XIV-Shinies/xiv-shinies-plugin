@@ -47,6 +47,9 @@ public static class UploadLogSeed
         [CategoryKeys.OccultProgression] = 24,
         [CategoryKeys.OccultRecords] = 31,
 
+        // The game has six to learn.
+        [CategoryKeys.OccultBlueMagic] = 4,
+
         // Single digits: the whole bestiary is fifty rows, and a three-figure count would photograph
         // as a collection this one can never be.
         [CategoryKeys.TamedBeasts] = 3,

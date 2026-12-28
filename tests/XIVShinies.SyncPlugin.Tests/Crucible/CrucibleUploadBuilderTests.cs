@@ -8,8 +8,8 @@ using XIVShinies.SyncPlugin.Beastmaster.Crucible;
 
 namespace XIVShinies.SyncPlugin.Tests.Crucible;
 
-// The body of POST /api/plugin/v1/crucible/observations. The server's schema is strict: an unknown
-// key or a missing one fails the whole upload, so each shape test compares the whole object.
+// The body of POST /api/plugin/v1/crucible/observations. The server's schema is strict (see
+// CrucibleObservationsRequest), so each shape test compares the whole object.
 public class CrucibleUploadBuilderTests
 {
     /// <summary>A moment with a fraction of a second, which the wire format drops.</summary>

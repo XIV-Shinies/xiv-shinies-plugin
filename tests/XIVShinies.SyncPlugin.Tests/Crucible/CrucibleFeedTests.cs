@@ -20,6 +20,19 @@ public class CrucibleFeedTests
     private static CrucibleSnapshot Team(CrucibleTeamMode mode) =>
         (at, closed) => CrucibleUploadBuilder.Team(new CrucibleTeamReading(mode, null, []), at, closed);
 
+    /// <summary>A feed window listing Wespe, then Damselfly.</summary>
+    private static CrucibleSnapshot FeedWindow() =>
+        (at, closed) => CrucibleUploadBuilder.Team(
+            new CrucibleTeamReading(
+                CrucibleTeamMode.Feed,
+                148,
+                [
+                    new CrucibleFamiliar(10, 3, 400, 400, 4, false, [], false),
+                    new CrucibleFamiliar(44, 3, 300, 300, 3, false, [], false),
+                ]),
+            at,
+            closed);
+
     private static (CrucibleFeed Feed, CrucibleUploadScheduler Scheduler) NewFeed()
     {
         var scheduler = new CrucibleUploadScheduler();
@@ -254,6 +267,56 @@ public class CrucibleFeedTests
         var team = Assert.IsType<CrucibleTeamObservation>(Assert.Single(closing.Observations));
         Assert.True(team.Closed);
         Assert.Equal((int)CrucibleTeamMode.RosterPick, team.Mode);
+    }
+
+    [Fact]
+    public void A_feed_window_read_at_its_close_names_the_confirmed_pick()
+    {
+        var (feed, scheduler) = NewFeed();
+        feed.Follow(Board, At(0));
+        feed.Read(CrucibleWindows.Team, FeedWindow(), Board, At(0));
+        SendNext(scheduler, 2);
+
+        var outcome = feed.Close(CrucibleWindows.Team, At(5), FeedWindow(), confirmedRow: 1);
+
+        // Both readings carry the pick, so a window that did not change still reads as unchanged.
+        Assert.Equal(CrucibleCloseOutcome.ReadAtCloseUnchanged, outcome);
+        var closing = Assert.IsType<CrucibleTeamObservation>(
+            Assert.Single(SendNext(scheduler, 7).Observations));
+        Assert.Equal(44u, closing.PickedPetId?.PetId);
+    }
+
+    // A roster pick read on a board is refused there, so the feed window's last reading goes up.
+    [Fact]
+    public void A_feed_window_whose_read_at_the_close_is_refused_names_the_pick_on_its_last_reading()
+    {
+        var (feed, scheduler) = NewFeed();
+        feed.Follow(Board, At(0));
+        feed.Read(CrucibleWindows.Team, FeedWindow(), Board, At(0));
+        SendNext(scheduler, 2);
+
+        var outcome = feed.Close(
+            CrucibleWindows.Team, At(5), Team(CrucibleTeamMode.RosterPick), confirmedRow: 1);
+
+        Assert.Equal(CrucibleCloseOutcome.LastReadingAtCloseRefused, outcome);
+        var closing = Assert.IsType<CrucibleTeamObservation>(
+            Assert.Single(SendNext(scheduler, 7).Observations));
+        Assert.Equal(44u, closing.PickedPetId?.PetId);
+    }
+
+    [Fact]
+    public void A_feed_window_not_read_at_its_close_names_the_pick_on_its_last_reading()
+    {
+        var (feed, scheduler) = NewFeed();
+        feed.Follow(Board, At(0));
+        feed.Read(CrucibleWindows.Team, FeedWindow(), Board, At(0));
+        SendNext(scheduler, 2);
+
+        feed.Close(CrucibleWindows.Team, At(5), atClose: null, confirmedRow: 0);
+
+        var closing = Assert.IsType<CrucibleTeamObservation>(
+            Assert.Single(SendNext(scheduler, 7).Observations));
+        Assert.Equal(10u, closing.PickedPetId?.PetId);
     }
 
     [Fact]
