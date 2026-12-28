@@ -838,11 +838,12 @@ carrying every kind, with fifteen familiars in the team window, is about 6 KB; t
   familiar.
 - **`pickedPetId`** names the familiar the player picked and confirmed in a feed window, as its
   `XBMPet` row, or `null`. A pick is a click on a row, then Yes on the yes/no prompt that click
-  opens; a No, or a prompt closed unanswered, leaves the window open for another click. The row is
-  the one clicked just before the prompt opened, and the window's rows are its familiars in
-  `familiars[]` order. `null` means no pick was confirmed (a cancel, or a No then a close), its row
-  could not be read, or the window lists no familiar in that row. The server takes it as a hint,
-  which a later `team` reading outweighs.
+  opens; a No, a prompt closed unanswered, or a Yes the game refuses leaves the window open for
+  another click. The row is the one clicked just before the prompt opened, and the window's rows are
+  its familiars in `familiars[]` order. `null` means no pick was confirmed (a cancel, or a No then a
+  close), the game refused the last Yes and fed nothing (as for a familiar that is not hungry), the
+  clicked row could not be read, or the window lists no familiar in that row. The server takes it as
+  a hint, which a later `team` reading outweighs.
 - **`familiars`** carries the HP of the familiars the player had out. The game's record holds only
   the familiar that is out, updated every three seconds, so the client reads it once a second,
   fights included, and keeps each familiar's last reading. No `familiars` snapshot is taken during a

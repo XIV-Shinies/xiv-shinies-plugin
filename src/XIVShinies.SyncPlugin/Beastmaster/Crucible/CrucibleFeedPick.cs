@@ -7,10 +7,11 @@ namespace XIVShinies.SyncPlugin.Beastmaster.Crucible;
 /// row the player picked and confirmed.
 /// </summary>
 /// <remarks>
-/// In a feed window, a click on a familiar that can eat opens a prompt asking to confirm it, within
-/// milliseconds; that prompt asks about the row clicked just before it opened. Only its answer counts,
-/// since any other prompt belongs to something else and may be open at the same time. A No, or a prompt
-/// closed unanswered, leaves the window open for another click.
+/// In a feed window, a click opens a prompt asking to confirm that row's familiar, within milliseconds,
+/// unless the window marks it as unable to eat (the wrong kind of feed, or Down); that prompt asks
+/// about the row clicked just before it opened. Only its answer counts, since any other prompt belongs
+/// to something else and may be open at the same time. A No, a prompt closed unanswered, or a Yes the
+/// game refuses leaves the window open for another click.
 /// </remarks>
 public sealed class CrucibleFeedPick
 {
@@ -39,6 +40,9 @@ public sealed class CrucibleFeedPick
     /// <summary>The row the player confirmed, or null.</summary>
     private int? confirmedRow;
 
+    /// <summary>The prompt whose Yes confirmed the row, by its place in memory, or null.</summary>
+    private nint? confirmingPrompt;
+
     /// <summary>
     /// The player clicked a row of the window's list; null when its row could not be read. A new click
     /// starts a new pick, so it forgets a row already confirmed.
@@ -50,6 +54,7 @@ public sealed class CrucibleFeedPick
         clickedAtMs = atMs;
         clickWaiting = true;
         confirmedRow = null;
+        confirmingPrompt = null;
     }
 
     /// <summary>A yes/no prompt opened while the team window was open.</summary>
@@ -74,14 +79,26 @@ public sealed class CrucibleFeedPick
             return;
 
         confirmedRow = button == YesButton ? promptRow : null;
+        confirmingPrompt = button == YesButton ? prompt : null;
         waitingPrompt = null;
     }
 
     /// <summary>A prompt closed, answered or not.</summary>
+    /// <remarks>
+    /// A Yes that feeds closes the team window as the game handles it, so its row is taken before the
+    /// prompt closes. A Yes the game refuses, as for a familiar that is not hungry, feeds nothing and
+    /// leaves the window open, so its prompt closes with the row untaken and the row is dropped.
+    /// </remarks>
     public void PromptClosed(nint prompt)
     {
         if (waitingPrompt == prompt)
             waitingPrompt = null;
+
+        if (confirmingPrompt == prompt)
+        {
+            confirmedRow = null;
+            confirmingPrompt = null;
+        }
     }
 
     /// <summary>Returns the confirmed row, or null, and forgets every click and answer.</summary>
@@ -93,6 +110,7 @@ public sealed class CrucibleFeedPick
         waitingPrompt = null;
         promptRow = null;
         confirmedRow = null;
+        confirmingPrompt = null;
         return row;
     }
 

@@ -23,7 +23,8 @@ public class CrucibleFeedPickTests
 
     private static readonly DateTimeOffset ObservedAt = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
 
-    // A click on a familiar that cannot eat opens no prompt, so a prompt opening later is another one.
+    // A click on a familiar the window marks as unable to eat, such as one that is Down, opens no
+    // prompt, so a prompt opening later is another one.
     [Theory]
     [InlineData(1_001)]
     [InlineData(5_000)]
@@ -254,6 +255,68 @@ public class CrucibleFeedPickTests
         pick.PromptClosed(Prompt);
 
         Assert.Null(pick.TakeConfirmedRow());
+    }
+
+    // The game refused this Yes, as for a familiar that is not hungry (see PromptClosed).
+    [Fact]
+    public void A_yes_whose_prompt_closes_before_the_row_is_taken_confirms_nothing()
+    {
+        var pick = new CrucibleFeedPick();
+
+        pick.Clicked(1, Now);
+        pick.PromptOpened(Prompt, Now);
+        pick.Answered(Prompt, Yes);
+        pick.PromptClosed(Prompt);
+
+        Assert.Null(pick.TakeConfirmedRow());
+    }
+
+    [Fact]
+    public void After_a_refused_yes_a_new_click_answered_yes_confirms_the_new_row()
+    {
+        var pick = new CrucibleFeedPick();
+
+        pick.Clicked(1, Now);
+        pick.PromptOpened(Prompt, Now);
+        pick.Answered(Prompt, Yes);
+        pick.PromptClosed(Prompt);
+        pick.Clicked(2, Now);
+        pick.PromptOpened(Prompt, Now);
+        pick.Answered(Prompt, Yes);
+
+        Assert.Equal(2, pick.TakeConfirmedRow());
+    }
+
+    [Fact]
+    public void Another_prompt_closing_leaves_a_confirmed_row()
+    {
+        var pick = new CrucibleFeedPick();
+
+        pick.Clicked(1, Now);
+        pick.PromptOpened(Prompt, Now);
+        pick.PromptOpened(OtherPrompt, Now);
+        pick.Answered(Prompt, Yes);
+        pick.PromptClosed(OtherPrompt);
+
+        Assert.Equal(1, pick.TakeConfirmedRow());
+    }
+
+    // A prompt drops only the row its own Yes confirmed, even when it closes after that row was taken.
+    [Fact]
+    public void A_prompt_closing_after_its_row_was_taken_leaves_a_later_pick()
+    {
+        var pick = new CrucibleFeedPick();
+
+        pick.Clicked(1, Now);
+        pick.PromptOpened(Prompt, Now);
+        pick.Answered(Prompt, Yes);
+        pick.TakeConfirmedRow();
+        pick.Clicked(2, Now);
+        pick.PromptOpened(OtherPrompt, Now);
+        pick.Answered(OtherPrompt, Yes);
+        pick.PromptClosed(Prompt);
+
+        Assert.Equal(2, pick.TakeConfirmedRow());
     }
 
     // A prompt from something else, such as an invite, can be open at the same time.

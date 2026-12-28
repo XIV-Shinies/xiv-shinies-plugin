@@ -120,8 +120,8 @@ public sealed record CrucibleTeamObservation : CrucibleObservation
 }
 
 /// <summary>
-/// The <c>pickedPetId</c> value: the picked familiar's <c>XBMPet</c> row, or null when no pick was
-/// confirmed, its row could not be read, or the window lists no familiar in that row.
+/// The <c>pickedPetId</c> value: the picked familiar's <c>XBMPet</c> row, or null when the window
+/// closed with no pick the plugin can name (see <see cref="CrucibleFeedPick"/>).
 /// </summary>
 /// <remarks>
 /// A wrapper, so the key can be left out (no wrapper) or sent as an explicit null (no row inside).

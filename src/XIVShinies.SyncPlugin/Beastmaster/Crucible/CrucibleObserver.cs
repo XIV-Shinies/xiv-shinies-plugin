@@ -86,10 +86,13 @@ internal sealed unsafe class CrucibleObserver : IDisposable
         addonLifecycle.RegisterListener(AddonEvent.PreClose, CrucibleWindows.Closing, OnClosing);
         addonLifecycle.RegisterListener(AddonEvent.PreFinalize, CrucibleWindows.Closing, OnClosing);
 
-        // Before the game handles the input: a Yes on the prompt closes the team window as it is handled.
+        // Before the game handles the input: a Yes that feeds closes the team window as it is handled.
         addonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, CrucibleWindows.Team, OnTeamInput);
         addonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, Prompt, OnPromptInput);
         addonLifecycle.RegisterListener(AddonEvent.PostSetup, Prompt, OnPromptOpened);
+
+        // The prompt's Finalize, since a Yes that feeds closes the team window before it (see
+        // CrucibleFeedPick.PromptClosed).
         addonLifecycle.RegisterListener(AddonEvent.PreFinalize, Prompt, OnPromptClosed);
     }
 
