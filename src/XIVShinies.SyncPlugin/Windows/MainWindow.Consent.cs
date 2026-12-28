@@ -299,13 +299,13 @@ internal sealed partial class MainWindow
     /// never read or sent, since the natural worries are fights, enemies and other players.
     /// </summary>
     private const string CrucibleRunsDetails =
-        "During a fight the only thing read about your run is which beast you have out and its HP, " +
-        "sent once the fight is over: nothing is read from the Crucible's windows or your own HP " +
-        "until then, and nothing about damage, actions or the battle log is ever read. Enemies are " +
-        "skipped: nothing about them is sent beyond how many your run beat and the points they were " +
-        "worth, as the results screen shows them. To tell which beast you feed, the plugin notes the " +
-        "row you click in the team window and which button you press on a yes/no prompt while that " +
-        "window is open, never what the prompt says. Nothing about other players is read or sent.";
+        "In a fight: only the beast you have out and its HP are read, sent once the fight is over. " +
+        "Damage, actions and the battle log are never read.\n\n" +
+        "Enemies: only how many you beat and the points they were worth, as the results screen " +
+        "shows.\n\n" +
+        "Feeding: the row you click in the team window and the button you press on a yes/no prompt " +
+        "while that window is open, never the prompt's text.\n\n" +
+        "Other players: nothing is read or sent.";
 
     /// <summary>
     /// The Crucible sharing's consent card, on both consent surfaces: its toggle, disclosure and
