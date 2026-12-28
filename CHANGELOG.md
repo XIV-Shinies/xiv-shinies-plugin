@@ -7,6 +7,11 @@ as the GitHub release notes for that version: the release workflow copies the to
 verbatim into the release it publishes. Sections are added by the release flow (see
 `.claude/skills/releasing/`), one per release, immediately under this line.
 
+## v0.12.0 — 2026-12-28
+
+- Sync Phantom Blue Mage spells to the Occult Crescent tool
+- Add the beast you feed to the Crucible runs you share
+
 ## v0.11.0 — 2026-11-03
 
 - Share your gear and where it is kept, retainer names too
