@@ -114,8 +114,8 @@ internal sealed partial class MainWindow : Window, IDisposable
     // The same, for the upload log's "Copied" flash.
     private DateTime logCopyFeedbackUntil;
 
-    // Whether this session's automatic token probe has run or was unnecessary (see TryAutoVerifyToken).
-    private bool sessionTokenProbeRequested;
+    // Whether any token check, pressed or automatic, has started this session (see TryAutoVerifyToken).
+    private bool tokenCheckedThisSession;
 
     // While a BrandCard is open, its inner right edge in cursor space, so helpers wrap and size to the
     // card. Null outside any card.

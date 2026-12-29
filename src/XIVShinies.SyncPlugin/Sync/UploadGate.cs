@@ -29,6 +29,16 @@ public static class UploadGate
         return settings.HasUsableToken();
     }
 
+    /// <summary>True when the saved token may be checked without a Verify press.</summary>
+    /// <remarks>
+    /// The check sends the saved token and shows the result under the token box, so any other token in
+    /// the box would look like the one that was checked.
+    /// </remarks>
+    /// <param name="settings">The user's persisted choices.</param>
+    /// <param name="typedToken">The text currently in the token box.</param>
+    public static bool CanCheckTokenUnprompted(PluginSettings settings, string typedToken) =>
+        CanContactServer(settings) && typedToken == settings.Token;
+
     /// <summary>True when an upload may be attempted.</summary>
     /// <param name="settings">The user's persisted choices.</param>
     /// <param name="remoteConfig">The latest <c>/config</c>, or null if it has not been fetched.</param>

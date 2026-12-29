@@ -16,7 +16,10 @@ namespace XIVShinies.SyncPlugin.Sync;
 /// </remarks>
 public sealed class PausedPress
 {
-    /// <summary>The shortest gap between two polls that presses ask for.</summary>
+    /// <summary>
+    /// The shortest gap between two polls that presses during a pause ask for. A poll asked for while no
+    /// config has arrived keeps it too (see <see cref="SyncTickPlan.SoonestPoll"/>).
+    /// </summary>
     public static readonly TimeSpan PollFloor = TimeSpan.FromSeconds(10);
 
     /// <summary>Guards every field below: the press and the tick write, the poll task settles.</summary>

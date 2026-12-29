@@ -103,8 +103,7 @@ internal sealed partial class MainWindow
                 if (tokenChanged)
                     syncManager.NotifyTokenChanged();
 
-                onboarding.BeginTokenCheck();
-                verifier.Start();
+                StartTokenCheck();
             }
 
             DrawTokenCheckFeedback();
@@ -159,9 +158,21 @@ internal sealed partial class MainWindow
                 DrawWarning("That token was not recognized. Generate a new one and paste it here.");
                 break;
 
+            // A rate limit or a server error lands here too, so the sentence names no cause. Not red,
+            // which would read as a verdict on the token.
             case TokenFeedbackKind.Unreachable:
-                DrawWarning(
-                    $"Could not reach {BackendHost()}. Your token may be fine — try again.");
+                DrawIconedText(
+                    FontAwesomeIcon.QuestionCircle,
+                    Widgets.CautionColor,
+                    $"Could not check your token with {BackendHost()}. The token may be fine — try again.",
+                    Widgets.InlineIconScale);
+                break;
+
+            // Neither a new token nor another try would help. BackendUrl words which setting is at fault.
+            case TokenFeedbackKind.NotSent:
+                DrawWarning(BackendUrl.DescribeUnusableSetting(
+                    configuration.Settings.BaseUrl,
+                    configuration.Settings.CustomBackendAcknowledged));
                 break;
         }
     }
@@ -254,8 +265,8 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Probes a saved, usable token once per session when the Account panel first opens, so it
-    /// shows the token's real state without a Verify press.
+    /// While the Account panel is open, checks the saved token unless a check has already started this
+    /// session, so the panel shows the token's real state without a Verify press.
     /// </summary>
     /// <remarks>
     /// Unlike a Verify press, this is automatic, so it goes through the upload gate like every other
@@ -263,23 +274,17 @@ internal sealed partial class MainWindow
     /// </remarks>
     private void TryAutoVerifyToken()
     {
-        if (sessionTokenProbeRequested || verifier.InFlight)
-            return;
-
-        // A probe already answered this session, most likely the wizard's.
-        if (account is not null)
+        if (!tokenCheckedThisSession
+            && UploadGate.CanCheckTokenUnprompted(configuration.Settings, tokenInput))
         {
-            sessionTokenProbeRequested = true;
-            return;
+            StartTokenCheck();
         }
+    }
 
-        if (!UploadGate.CanContactServer(configuration.Settings)
-            || !TokenFormat.IsWellFormed(tokenInput))
-        {
-            return;
-        }
-
-        sessionTokenProbeRequested = true;
+    /// <summary>Starts a check of the saved token, pressed or automatic.</summary>
+    private void StartTokenCheck()
+    {
+        tokenCheckedThisSession = true;
         onboarding.BeginTokenCheck();
         verifier.Start();
     }

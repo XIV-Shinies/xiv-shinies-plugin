@@ -153,10 +153,12 @@ internal sealed partial class MainWindow
 
         ImGui.Dummy(new Vector2(0f, 8f * ImGuiHelpers.GlobalScale));
 
-        // "Syncing" shows while the upload is on the wire, with a short minimum. `###` keeps the ID
-        // stable while the label changes.
+        // "Syncing" shows while a press waits for the website's first config or an upload is on the wire,
+        // with a short minimum. `###` keeps the ID stable while the label changes.
         var syncWidth = PaddedButtonWidth("Sync now");
-        var showSyncing = DateTime.UtcNow < syncFeedbackUntil || syncManager.UploadInFlight;
+        var showSyncing = DateTime.UtcNow < syncFeedbackUntil
+            || syncManager.PressAwaitingConfig
+            || syncManager.UploadInFlight;
         var syncButtonPos = ImGui.GetCursorPos();
 
         // From the stated status and the server's wait, so no sentence invites a press the button
@@ -211,8 +213,8 @@ internal sealed partial class MainWindow
             var hasMissingNote = DrawReadStatusGroup("Collections", readStatus.Collections);
             hasMissingNote |= DrawReadStatusGroup("Containers", readStatus.Containers);
 
-            // A Missing line names an action in game; this says what then picks the change up. A
-            // Cached note leaves the user nothing to do, so it does not raise this.
+            // A Missing line can name an action in game; this says what then picks the change up.
+            // DrawReadStatusGroup decides which tones raise it.
             if (hasMissingNote)
             {
                 ImGui.Dummy(new Vector2(0f, 6f * ImGuiHelpers.GlobalScale));
@@ -228,7 +230,7 @@ internal sealed partial class MainWindow
     /// <remarks>
     /// It switches on the tone alone, never a source or category, so a new source needs no change
     /// here. A healthy source (Live or Cached) asks nothing of the user, so it shrinks to a chip; a
-    /// Missing note keeps a full line, since hover must never be the only way to read it (see
+    /// Missing or Waiting note keeps a full line, since hover must never be the only way to read it (see
     /// <see cref="SourceNote"/>).
     /// </remarks>
     private bool DrawReadStatusGroup(string label, IReadOnlyList<SourceNote> notes)
@@ -240,10 +242,10 @@ internal sealed partial class MainWindow
         ImGui.Dummy(new Vector2(0f, 4f * ImGuiHelpers.GlobalScale));
         DrawSectionLabel(label);
 
-        // The builders always give a Missing note its text (see SourceNote); one without degrades to
-        // a chip rather than being dropped.
+        // Missing and Waiting notes always carry text (see SourceNote); one without it draws as a chip
+        // rather than being dropped.
         static bool IsLineForm(SourceNote note) =>
-            note.Tone is SourceTone.Missing && note.Text is not null;
+            note.Tone is SourceTone.Missing or SourceTone.Waiting && note.Text is not null;
 
         // The chip row, wrapped from measured widths in cursor space before each chip draws.
         var innerRight = activeCardInnerRight
@@ -286,8 +288,8 @@ internal sealed partial class MainWindow
 
         foreach (var note in notes)
         {
-            // Only Missing counts: Cached is a healthy resting state (see SourceNoteText), and would
-            // keep the follow-up hint up forever.
+            // Only Missing counts: Waiting names no action, and Cached is a healthy resting state (see
+            // SourceNoteText) that would keep the follow-up hint up forever.
             if (note.Tone is SourceTone.Missing)
                 hasMissingNote = true;
 
@@ -308,6 +310,9 @@ internal sealed partial class MainWindow
             SourceTone.Cached => Widgets.CautionColor,
             SourceTone.Missing => Widgets.ErrorColor,
 
+            // Not red: no read was tried, and the plugin tries again on its own.
+            SourceTone.Waiting => ImGui.GetStyle().Colors[(int)ImGuiCol.Text],
+
             // Muted: an unreadable source is information, not a problem to solve.
             SourceTone.Unreadable => ImGuiColors.DalamudGrey,
 
@@ -322,6 +327,7 @@ internal sealed partial class MainWindow
             SourceTone.Live => FontAwesomeIcon.CheckCircle,
             SourceTone.Cached => FontAwesomeIcon.Clock,
             SourceTone.Missing => FontAwesomeIcon.ExclamationCircle,
+            SourceTone.Waiting => FontAwesomeIcon.HourglassHalf,
 
             // The game itself cannot see this source; the chip's hover says why.
             SourceTone.Unreadable => FontAwesomeIcon.EyeSlash,
@@ -387,9 +393,10 @@ internal sealed partial class MainWindow
                 DrawWrapped(SyncStatusView.DeferredUploadLine(backingOff, BackendHost()), ImGuiCol.Text);
                 break;
 
-            // Not red either: the plugin tries again on its own.
+            // Not red either: the plugin tries again on its own. The website may have answered, so the
+            // sentence names the connection (see UploadLogText.StatusText).
             case ApiStatus.NetworkError:
-                DrawWrapped($"Could not reach {BackendHost()}. Will try again.", ImGuiCol.Text);
+                DrawWrapped($"Connection problem with {BackendHost()}. Will try again.", ImGuiCol.Text);
                 break;
 
             // The request never left, so "will try again" would be false: nothing changes until the

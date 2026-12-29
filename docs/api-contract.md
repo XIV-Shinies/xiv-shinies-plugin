@@ -96,8 +96,9 @@ Characters are ordered alphabetically by name. Statuses: **200**, **401**, **405
 ### GET /api/plugin/v1/config
 
 Remote config + item manifest. The plugin polls this roughly every 30 minutes, a few minutes
-after a 503 `sync_disabled`, and once when the player presses Sync now while `enabled` is false.
-Values are read per request, so a flipped kill switch reaches the plugin on its next poll.
+after a 503 `sync_disabled`, and once when the player presses Sync now while `enabled` is false. A
+Sync now press or a login while no config has arrived asks once too, and its sync waits for the
+answer. Values are read per request, so a flipped kill switch reaches the plugin on its next poll.
 
 ```jsonc
 200

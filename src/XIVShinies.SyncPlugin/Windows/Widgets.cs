@@ -53,7 +53,10 @@ internal static class Widgets
     /// </remarks>
     internal static Vector4 SuccessColor => ImGuiColors.HealerGreen;
 
-    /// <summary>The yellow for "working, but worth knowing" states, such as a cached source note.</summary>
+    /// <summary>
+    /// The yellow for states worth knowing that are not known to be a problem, such as a cached source
+    /// note or a token check that got no verdict.
+    /// </summary>
     /// <remarks>A property (see <see cref="SuccessColor"/>).</remarks>
     internal static Vector4 CautionColor => ImGuiColors.DalamudYellow;
 

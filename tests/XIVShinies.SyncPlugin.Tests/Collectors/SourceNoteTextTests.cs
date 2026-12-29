@@ -250,11 +250,11 @@ public class SourceNoteTextTests
         Assert.Null(SourceNoteText.Describe(SourceKeys.Saddlebag, Status("teleported"), Host));
     }
 
-    // The window draws a Missing note as a full line, so it must carry Text: a hover may hide optional
-    // detail, never a required action. The sweep covers every key, state and count shape, so a new arm
-    // in SourceNoteText cannot forget its sentence.
+    // The window draws Missing and Waiting notes as full lines, so they must carry Text: a hover may
+    // hide optional detail, never a required action. The sweep covers every key, state and count shape,
+    // so a new arm in SourceNoteText cannot forget its sentence.
     [Fact]
-    public void Every_missing_note_carries_the_full_line_text_its_action_lives_in()
+    public void Every_full_line_note_carries_its_text()
     {
         foreach (var sourceKey in WireConstantsOf(typeof(SourceKeys)))
         {
@@ -265,7 +265,7 @@ public class SourceNoteTextTests
                 {
                     var note = SourceNoteText.Describe(sourceKey, Status(state, count, total), Host);
 
-                    if (note is { Tone: SourceTone.Missing })
+                    if (note is { Tone: SourceTone.Missing or SourceTone.Waiting })
                         Assert.False(string.IsNullOrEmpty(note.Text));
                 }
             }

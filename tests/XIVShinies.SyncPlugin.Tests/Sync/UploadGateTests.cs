@@ -13,6 +13,7 @@ namespace XIVShinies.SyncPlugin.Tests.Sync;
 public class UploadGateTests
 {
     private const string ValidToken = "xvs_0123456789012345678901234567890123456789abc";
+    private const string OtherToken = "xvs_0123456789012345678901234567890123456789xyz";
 
     private static PluginSettings ReadyToUpload() => new()
     {
@@ -105,5 +106,35 @@ public class UploadGateTests
         };
 
         Assert.False(UploadGate.CanContactServer(settings));
+    }
+
+    [Fact]
+    public void Permits_an_unprompted_check_of_the_saved_token()
+    {
+        Assert.True(UploadGate.CanCheckTokenUnprompted(ReadyToUpload(), ValidToken));
+    }
+
+    // The check sends the saved token, so its answer is not about the one in the box.
+    [Fact]
+    public void Refuses_an_unprompted_check_while_the_box_holds_another_token()
+    {
+        Assert.False(UploadGate.CanCheckTokenUnprompted(ReadyToUpload(), OtherToken));
+    }
+
+    [Theory]
+    [InlineData(false, true, ValidToken)] // master switch off
+    [InlineData(true, false, ValidToken)] // never onboarded
+    [InlineData(true, true, "")]          // no token saved, and an empty box
+    public void Refuses_an_unprompted_check_without_consent_and_a_token(
+        bool masterEnabled, bool onboardingComplete, string token)
+    {
+        var settings = new PluginSettings
+        {
+            MasterEnabled = masterEnabled,
+            OnboardingComplete = onboardingComplete,
+            Token = token,
+        };
+
+        Assert.False(UploadGate.CanCheckTokenUnprompted(settings, token));
     }
 }

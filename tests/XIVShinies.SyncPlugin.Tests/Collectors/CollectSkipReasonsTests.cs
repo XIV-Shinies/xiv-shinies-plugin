@@ -71,6 +71,34 @@ public class CollectSkipReasonsTests
     }
 
     [Fact]
+    public void A_missing_manifest_waits_on_the_server()
+    {
+        Assert.True(CollectSkipReasons.IsWaitingOnServer(CollectSkipReasons.NoRemoteConfig));
+    }
+
+    [Theory]
+    [InlineData(CollectSkipReasons.Disabled)]
+    [InlineData(CollectSkipReasons.ManifestNotOffered)]
+    [InlineData(CollectSkipReasons.NothingSeenYet)]
+    [InlineData(CollectSkipReasons.CollectorError)]
+    [InlineData(CollectSkipReasons.SheetUnavailable)]
+    [InlineData(CollectSkipReasons.InventoryUnavailable)]
+    [InlineData(CollectSkipReasons.NoItemGroupsEnabled)]
+    [InlineData(CollectSkipReasons.AchievementListNotLoaded)]
+    [InlineData(CollectSkipReasons.NotInOccultInstance)]
+    [InlineData(CollectSkipReasons.StorageWindowOpen)]
+    [InlineData(CollectSkipReasons.StorageUnreadable)]
+    [InlineData(CollectSkipReasons.LocalPlayerUnavailable)]
+    [InlineData(CollectSkipReasons.Transformed)]
+    [InlineData(CollectSkipReasons.OverCap)]
+    [InlineData(CollectSkipReasons.UnexpectedLayout)]
+    [InlineData("some_future_reason")]
+    public void Every_other_reason_does_not_wait_on_the_server(string reason)
+    {
+        Assert.False(CollectSkipReasons.IsWaitingOnServer(reason));
+    }
+
+    [Fact]
     public void An_unreadable_inventory_asks_the_user_to_log_in()
     {
         var hint = CollectSkipReasons.Describe(CollectSkipReasons.InventoryUnavailable, Host);

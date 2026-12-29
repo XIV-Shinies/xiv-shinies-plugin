@@ -53,6 +53,34 @@ public static class SyncTickPlan
     public static DateTimeOffset? BringPollForward(DateTimeOffset? due, DateTimeOffset soon) =>
         due is { } d && d > soon ? soon : due;
 
+    /// <summary>
+    /// When a poll asked for now may start: at once, or <see cref="PausedPress.PollFloor"/> after the
+    /// last one started.
+    /// </summary>
+    /// <param name="lastStartedAt">When the last poll started, or null when none has.</param>
+    /// <param name="now">The current moment.</param>
+    public static DateTimeOffset SoonestPoll(DateTimeOffset? lastStartedAt, DateTimeOffset now)
+    {
+        // A start later than now means the clock jumped backwards, and would hold the poll off by the jump.
+        if (lastStartedAt is not { } last || last > now)
+            return now;
+
+        var floorEndsAt = last + PausedPress.PollFloor;
+        return floorEndsAt > now ? floorEndsAt : now;
+    }
+
+    /// <summary>True when the next <c>/config</c> poll should start now.</summary>
+    /// <param name="due">When it is due, or null for "at the first opportunity".</param>
+    /// <param name="now">The current moment.</param>
+    /// <param name="sweepsWait">Whether sweeps wait for it (see <see cref="FirstConfigWait"/>).</param>
+    /// <remarks>
+    /// Ask only while no poll is in flight, since starting one sets the next a full interval away. A poll
+    /// sweeps wait for is otherwise due within <see cref="PausedPress.PollFloor"/>, so one due later means
+    /// the clock jumped backwards, and would hold the sweeps for the length of the jump.
+    /// </remarks>
+    public static bool PollIsDue(DateTimeOffset? due, DateTimeOffset now, bool sweepsWait) =>
+        due is not { } d || now >= d || (sweepsWait && d > now + PausedPress.PollFloor);
+
     /// <summary>Decides how much of this frame's work may run.</summary>
     /// <param name="canContactServer">
     /// Whether consent, onboarding and a usable token all permit any request at all. False on a

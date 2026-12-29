@@ -11,8 +11,8 @@ namespace XIVShinies.SyncPlugin.Tests.Collectors;
 // sync will upload, and the containers the storage-reading collections draw on. Like
 // CategorySettingsView, it must contain no category-name or source-name branch.
 //
-// A note's tone picks its form (see SourceNote): a healthy note is a chip whose Label is all its
-// visible text; a note needing an in-game action is a full line in Text.
+// A note's tone picks its form (see SourceNote): a Missing or Waiting note is a full line in Text; any
+// other is a chip whose Label is all its visible text.
 public class ReadStatusViewTests
 {
     // Made up, so a test can tell an address passed in from one written into the copy.
@@ -321,7 +321,11 @@ public class ReadStatusViewTests
     {
         var rows = new[]
         {
-            ManifestRow() with { SkipReason = CollectSkipReasons.NoRemoteConfig },
+            ManifestRow() with
+            {
+                SkipReason = CollectSkipReasons.NoRemoteConfig,
+                ServerStateKnown = false,
+            },
         };
 
         // A container note is present, which would suppress a healthy collection.
@@ -330,7 +334,34 @@ public class ReadStatusViewTests
         Assert.Equal(
             "items display: " + CollectSkipReasons.Describe(CollectSkipReasons.NoRemoteConfig, Host),
             note.Text);
-        Assert.Equal(SourceTone.Missing, note.Tone);
+    }
+
+    // SourceTone.Waiting says why this is not a Missing line. It still needs its sentence: the window
+    // draws a Waiting note with no text as a bare chip.
+    [Fact]
+    public void A_collection_waiting_on_the_server_draws_a_waiting_line_not_a_missing_one()
+    {
+        var row = Row(UnknownCategory, skipReason: CollectSkipReasons.NoRemoteConfig)
+            with { ServerStateKnown = false };
+
+        var note = Assert.Single(ReadStatusView.Build(new[] { row }, NoSources(), Host).Collections);
+
+        Assert.Equal(SourceTone.Waiting, note.Tone);
+        Assert.False(string.IsNullOrEmpty(note.Text));
+    }
+
+    // The website can answer between two syncs. Until the next one runs, saying the plugin is still
+    // waiting for it would be false.
+    [Fact]
+    public void A_wait_the_server_has_since_answered_names_the_next_sync_instead()
+    {
+        var row = Row(UnknownCategory, skipReason: CollectSkipReasons.NoRemoteConfig)
+            with { ServerStateKnown = true };
+
+        var note = Assert.Single(ReadStatusView.Build(new[] { row }, NoSources(), Host).Collections);
+
+        Assert.Equal("facewear display: not read yet — the next sync will try again.", note.Text);
+        Assert.Equal(SourceTone.Waiting, note.Tone);
     }
 
     // No container note stands in for an ordinary collection, so its chip is the only sign the sync

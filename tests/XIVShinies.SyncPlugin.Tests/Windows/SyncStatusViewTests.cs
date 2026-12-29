@@ -349,7 +349,7 @@ public class SyncStatusViewTests
     [InlineData(SyncStatusKind.LastUploadOutcome, true, false)]
     [InlineData(SyncStatusKind.NothingUploadedYet, false, true)]
     [InlineData(SyncStatusKind.NothingUploadedYet, true, false)]
-    public void The_sentences_invite_a_press_only_where_one_uploads_now(
+    public void The_sentences_invite_a_press_only_where_one_brings_an_upload_sooner(
         SyncStatusKind kind, bool backingOff, bool expected)
     {
         Assert.Equal(expected, SyncStatusView.SyncNowOffered(kind, backingOff));
@@ -444,7 +444,7 @@ public class SyncStatusViewTests
     {
         Assert.Equal(
             "Most new unlocks upload within seconds. Everything else syncs automatically every " +
-            "30 minutes — press Sync now to update immediately.",
+            "30 minutes — press Sync now to update sooner.",
             SyncStatusView.CadenceSentence(
                 new[] { Announced(true) }, HalfHour, syncNowOffered: true, backingOff: false));
     }
@@ -463,7 +463,7 @@ public class SyncStatusViewTests
         };
 
         Assert.Equal(
-            "Your collections sync automatically every 30 minutes — press Sync now to update immediately.",
+            "Your collections sync automatically every 30 minutes — press Sync now to update sooner.",
             SyncStatusView.CadenceSentence(rows, HalfHour, syncNowOffered: true, backingOff: false));
     }
 
