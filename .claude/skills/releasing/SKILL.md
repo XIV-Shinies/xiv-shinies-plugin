@@ -8,8 +8,8 @@ description: Use when cutting a release, bumping the plugin version, tagging, pu
 ## Overview
 
 Cuts a release in two phases with a manual review gate between them, then hands the actual
-publishing to CI. Both phases are invoked via `/releasing`; the skill detects which phase is
-pending from repo state. **The release artifact is never built or published from a developer
+publishing to CI. `/releasing` runs both phases and the steps after the merge, and detects which
+is pending from repo state. **The release artifact is never built or published from a developer
 machine** — a pushed `vX.Y.Z` tag triggers `.github/workflows/release.yml`, which builds from
 the tagged commit, verifies every version surface agrees, and publishes the GitHub Release
 that `repo.json` points at. Publishing is where automation stops: the Discord **#releases**
@@ -65,7 +65,9 @@ loudly in CI rather than silently in users' installers.
 digraph release_flow {
     rankdir=TB;
     invoke [label="/releasing invoked" shape=oval];
-    preflight [label="0. Preflight: clean tree,\nup to date with origin/main" shape=box];
+    preflight [label="0. Preflight: clean tree" shape=box];
+    last [label="Last release merged,\ntagged and verified?" shape=diamond];
+    current [label="Up to date with origin/main" shape=box];
     detect [label="CHANGELOG top version\nvs csproj <Version>?" shape=diamond];
 
     subgraph cluster_a {
@@ -92,9 +94,14 @@ digraph release_flow {
     tag [label="Post-merge: pull main,\ntag vX.Y.Z, push tag" shape=box];
     ci [label="release.yml verifies + publishes" shape=oval];
     verify [label="Verify the published release\n(asset URL, repo.json, in-game)" shape=box];
-    announce [label="LAST: maintainer approves,\nannounce.yml dispatched" shape=box style=bold];
+    announce [label="LAST: previous release announced?\nmaintainer approves,\nannounce.yml dispatched" shape=box style=bold];
 
-    invoke -> preflight -> detect;
+    invoke -> preflight -> last;
+    last -> current [label="yes"];
+    last -> b_stop [label="not merged"];
+    last -> tag [label="merged, not tagged"];
+    last -> verify [label="tagged, boxes open"];
+    current -> detect;
     detect -> a_gates [label="equal: A pending"];
     detect -> b_gates [label="changelog ahead: B pending"];
     a_gates -> a_draft -> a_approve;
@@ -110,10 +117,27 @@ digraph release_flow {
 
 1. **Clean tree.** `git status --porcelain` must be empty. If not, invoke `/committing-code`
    to land the in-progress work first — release commits stay tiny and single-purpose.
-2. **Up to date.** `git fetch origin`; `git rev-list --count HEAD..origin/main` must be 0.
+2. **Finish the last release first.** Run `git fetch origin`, then compare the csproj
+   `<Version>` on `origin/main` with the tags and with this branch:
+
+   ```powershell
+   git show origin/main:src/XIVShinies.SyncPlugin/XIVShinies.SyncPlugin.csproj
+   git ls-remote --tags origin vX.Y.Z      # X.Y.Z is the <Version> the line above printed
+   & "C:\Program Files\GitHub CLI\gh.exe" pr list --state all --search "chore release in:title sort:updated-desc" --limit 5 --json number,title,state,body
+   ```
+
+   Take the first row that matches:
+
+   | State | Do this |
+   | --- | --- |
+   | `main`'s version has no tag | Its release PR is merged and the tag is due: go to **Post-merge**. Skip the rest of this step, because the release branch must not be rebased after its squash merge. |
+   | Its release PR has unticked boxes | Go to **Post-merge** and pick up at the first one. Then come back for the release you were asked for. If the user chooses to leave a box open, carry on with the rows below. |
+   | This branch's version is ahead of `main`'s | Phase B is committed but not merged. Open the release PR if there is none (B6); otherwise say it waits for the merge. **Stop** either way. |
+   | None of these | The last release is finished: continue. |
+3. **Up to date.** `git rev-list --count HEAD..origin/main` must be 0.
    If behind, show the missing commits and rebase before continuing — especially if any touch
    this skill or the workflows (a stale branch means running a stale release process).
-3. **Phase detect.** Compare `CHANGELOG.md`'s top `## vX.Y.Z` heading (absent = treat as the
+4. **Phase detect.** Compare `CHANGELOG.md`'s top `## vX.Y.Z` heading (absent = treat as the
    csproj version, i.e. Phase A pending) against the csproj `<Version>`:
    - equal → **Phase A** (no entry for the next version yet)
    - changelog ahead → **Phase B**
@@ -123,7 +147,7 @@ digraph release_flow {
 
 1. Run `dotnet build` and `dotnet test` — both must be clean (0 warnings, 0 failures).
 2. Determine the new version: current `<Version>` + the bump type (recommend one from
-   `git log $(git describe --tags --abbrev=0)..HEAD --oneline` when not given; before any
+   `git log "$(git describe --tags --abbrev=0)..HEAD" --oneline` when not given; before any
    first tag exists, review the full history). Draft the section:
 
    ```markdown
@@ -135,7 +159,7 @@ digraph release_flow {
 
    Write for players installing the plugin, not for developers: no internal refactors, no
    file names, no PR numbers. This section becomes the GitHub Release notes verbatim — and
-   the Discord announcement's embed text. Two hard style rules, matching the web app's
+   the Discord announcement's embed text. Three hard style rules, matching the web app's
    changelog so the two products read as one voice in the shared #releases channel:
    - **Every bullet starts with a verb** (Stop, Support, Link, Show, Count, Fix, …) —
      "Count outfit gear toward relic proofs", never "Outfit gear now counts…".
@@ -190,24 +214,27 @@ digraph release_flow {
    ```markdown
    ## Post-merge checklist
 
-   - [ ] `git switch main && git pull --ff-only`
-   - [ ] `git tag vX.Y.Z && git push origin vX.Y.Z`
+   - [ ] `git switch main`, then `git pull --ff-only origin main`
+   - [ ] `git tag vX.Y.Z <squash commit>`, then `git push origin vX.Y.Z`
    - [ ] Watch the Release workflow publish the GitHub Release with XIVShinies.SyncPlugin.zip
    - [ ] Verify raw repo.json serves the new AssemblyVersion and the asset URL returns 200
    - [ ] In-game: the custom-repo install/update works via /xlplugins
-   - [ ] LAST, on the maintainer's explicit go-ahead: dispatch Announce
-         (`gh workflow run announce.yml -f tag=vX.Y.Z`) and watch it post in #releases
    ```
+
+   The checklist ends at the in-game check. The announcement is not a pull request item: it
+   has its own section below and waits for the maintainer's go-ahead.
 7. **Stop.** The user reviews CI and merges.
 
 ### Post-merge — tag and hand off to CI
 
-Only after the squash merge lands on `main`:
+Only after the squash merge lands on `main`. Run these one at a time and stop at the first
+failure: a tag publishes whatever commit it is on.
 
 ```powershell
 git switch main
 git pull --ff-only origin main
-git tag vX.Y.Z          # on the squash commit — the code the release PR reviewed
+git log --oneline -10            # find the release PR's squash commit, chore(release): vX.Y.Z
+git tag vX.Y.Z <squash commit>   # the code the release PR reviewed, even if main has moved on
 git push origin vX.Y.Z
 ```
 
@@ -216,30 +243,11 @@ publishes the release. The `protect-release-tags` ruleset makes pushed `v*` tags
 a mistagged release is fixed by an admin deliberately deleting the tag (bypass), never by
 moving it.
 
-### The announcement — very last, and only on explicit approval
-
-The Discord announcement **never fires automatically**. It is the final step of the whole
-release, after every other post-merge box is verified:
-
-1. Confirm the earlier checklist items are genuinely done: the Release workflow succeeded,
-   raw `repo.json` serves the new `AssemblyVersion`, the asset URL returns 200, and the
-   in-game update worked.
-2. **Ask the maintainer for explicit approval to announce.** Verification passing is not
-   approval; a literal "yes, announce it" (or the maintainer dispatching the workflow
-   themselves) is. If anything upstream looked wrong, or a coordinated release (for example
-   the web app's) has not landed yet, hold here — an unannounced good release costs nothing,
-   a premature announcement cannot be unposted.
-3. Only then dispatch: `gh workflow run announce.yml -f tag=vX.Y.Z`, and watch the run post
-   in #releases.
-
-`announce.yml` refuses a missing or draft release, and re-running it double-posts — re-run
-only when the failed run demonstrably posted nothing.
-
-**Check off the release PR's checkboxes as the post-merge steps complete.** The PR body's
-test-plan and post-merge checklists are the release's record; a merged release PR with
-unchecked boxes reads as unverified forever. Tick each box only once its item is actually
-confirmed (the workflow published, the asset URL answers, the in-game update worked), then
-write the body back:
+**Check off the release PR's checkboxes as the post-merge steps complete**, all of them before
+the announcement. The PR body's test-plan and post-merge checklists are the release's record; a
+merged release PR with unchecked boxes reads as unverified forever. Tick each box only once its
+item is actually confirmed (the workflow published, the asset URL answers, the in-game update
+worked), then write the body back:
 
 ```powershell
 & "C:\Program Files\GitHub CLI\gh.exe" pr view <N> --json body -q .body   # flip - [ ] to - [x] for verified items
@@ -249,20 +257,61 @@ write the body back:
 Never tick a box for a step that was skipped or is still pending — an honest unchecked box
 beats a false record.
 
+### The announcement — very last, and only on explicit approval
+
+The Discord announcement **never fires automatically**. It is the final step of the whole
+release, after every post-merge box is verified:
+
+1. Confirm the checklist items are genuinely done: the Release workflow succeeded,
+   raw `repo.json` serves the new `AssemblyVersion`, the asset URL returns 200, and the
+   in-game update worked.
+2. **Confirm this is the next announcement due.** Announcements post in release order, and
+   a release whose announcement was held back is easy to forget:
+
+   ```powershell
+   node .github/scripts/check-announcement-order.mjs vX.Y.Z
+   ```
+
+   When it refuses, **stop and tell the maintainer** what it printed. They decide whether a
+   waiting release goes out first or is passed over; that answer is the approval for each
+   announcement it names, oldest first, each once the run before it has finished. Approval to
+   announce this release, given before the maintainer knew, does not cover posting out of order.
+   The check counts successful runs only, so read the log of a failed one
+   (`gh run view <id> --log`): it may have posted before failing.
+3. **Ask the maintainer for explicit approval to announce**, unless their answer in step 2
+   already named this release. Verification passing is not approval; a literal "yes, announce
+   it" (or the maintainer dispatching the workflow themselves) is. If anything upstream looked
+   wrong, or a coordinated release (for example the web app's) has not landed yet, hold here —
+   an unannounced good release costs nothing, a premature announcement cannot be unposted.
+4. Only then dispatch, and watch the run post in #releases:
+
+   ```powershell
+   & "C:\Program Files\GitHub CLI\gh.exe" workflow run announce.yml -f tag=vX.Y.Z
+   ```
+
+   The workflow runs the same check. Add `-f out_of_order=true` only when the maintainer's
+   answer in step 2 passes a release over, or posts one older than the newest announced release.
+
+`announce.yml` also refuses a missing or draft release. Re-running it double-posts — re-run
+only when the failed run demonstrably posted nothing.
+
 ## Red Flags — STOP
 
 | Excuse | Reality |
 | ------ | ------- |
+| "The versions match, so the next changelog is due" | They also match right after a merge, before the tag. Step 0 looks for the tag first. |
 | "I'll build the zip locally and `gh release create`" | CI builds from the tagged commit. A local zip is unreproducible, and `gh release create` collides with the release the workflow publishes for the same tag. Push the tag; touch nothing else. |
 | "Release notes can live in the PR body, skip CHANGELOG.md" | `release.yml` publishes the CHANGELOG's top section and **fails the release** if the tag's section is missing. The changelog is the notes. |
 | "Changelog and bump in one PR saves a round trip" | Two phases with a review gate between them. Content gets reviewed before mechanics. |
-| "Tag the release branch before merging" | Squash merge discards branch commits — the tag would point at a commit unreachable from `main`. Tag `main` after the merge, always. |
+| "Tag the release branch before merging" | Squash merge discards branch commits — the tag would point at a commit unreachable from `main`. Tag the squash commit on `main` after the merge, always. |
 | "Bump the csproj, repo.json can catch up later" | Every surface ships together in the release PR or CI refuses the tag. There is no later. |
 | "AssemblyVersion is 0.2.0 — three parts is fine" | The SDK normalizes to four parts (`0.2.0.0`); repo.json must match the packaged manifest exactly or update detection breaks. |
 | "We're behind schedule, skip the approval gates" | Publishing to every installed client is the worst moment to skip review. The gates are the process. |
 | "Push the tag now, the PR will merge in a minute" | The tag must point at the merged squash commit, which does not exist until the merge. Wait. |
 | "CI is slow, I'll `gh pr merge` myself to speed it up" | The user merges release PRs. Stop at PR creation. |
 | "The release verified clean, I'll dispatch the announcement" | Verification is not approval. The maintainer says "announce it" — or dispatches it themselves — every time. |
+| "The older release can be announced afterwards" | Announcements post in release order. When the order check refuses, the maintainer says which goes first. |
+| "The order check refused, I'll set `out_of_order`" | That flag carries the maintainer's decision, made knowing which release it skips. It is never a way past the check. |
 | "The Announce run failed, re-run it" | A re-run double-posts if the first run reached Discord. Re-run only when the log proves nothing posted. |
 
 ## repo.json template (first release)

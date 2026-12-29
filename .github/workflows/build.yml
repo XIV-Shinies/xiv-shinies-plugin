@@ -67,7 +67,7 @@ jobs:
       # release would ship). Uploading it lets anyone grab a PR's build from the Actions run and
       # point XIVLauncher's Dev Plugin Locations at it for in-game QA.
       - name: Upload plugin package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: XIVShinies.SyncPlugin
           path: src/XIVShinies.SyncPlugin/bin/Release/XIVShinies.SyncPlugin/*
