@@ -90,7 +90,7 @@ public sealed class OnboardingState
     /// <summary>Records whether the server's config is still outstanding.</summary>
     public void NotifyAwaitingConfig(bool awaiting) => AwaitingConfig = awaiting;
 
-    /// <summary>Records what the server said about the token.</summary>
+    /// <summary>Records what the last token check concluded.</summary>
     public void RecordTokenCheck(ApiStatus status) => TokenCheck = Onboarding.TokenCheck.FromApiStatus(status);
 
     /// <summary>

@@ -387,9 +387,10 @@ internal sealed partial class MainWindow
                 DrawWrapped(SyncStatusView.DeferredUploadLine(backingOff, BackendHost()), ImGuiCol.Text);
                 break;
 
-            // Not red either: the plugin tries again on its own.
+            // Not red either: the plugin tries again on its own. The website may have answered, so the
+            // sentence names the connection (see UploadLogText.StatusText).
             case ApiStatus.NetworkError:
-                DrawWrapped($"Could not reach {BackendHost()}. Will try again.", ImGuiCol.Text);
+                DrawWrapped($"Connection problem with {BackendHost()}. Will try again.", ImGuiCol.Text);
                 break;
 
             // The request never left, so "will try again" would be false: nothing changes until the

@@ -101,7 +101,7 @@ public class BackendUrlTests
         Assert.NotNull(error);
     }
 
-    // --- The host named in an unreachable message -----------------------------------------------
+    // --- The host as the player reads it --------------------------------------------------------
 
     // Every sentence naming the service names the configured one; see BackendUrl.DisplayHost.
 

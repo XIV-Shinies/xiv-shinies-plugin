@@ -563,7 +563,9 @@ public static class UploadLogText
         // Every 503 maps here, whatever sent it (see ApiStatus.SyncDisabled), so the phrase names no
         // cause. A pause is named on the settings card, which reads it from /config.
         ApiStatus.SyncDisabled => $"deferred — {host} is not taking uploads",
-        ApiStatus.NetworkError => $"failed — could not reach {host}",
+        // The website may have answered and been cut off (see ApiStatus.NetworkError), so the phrase does
+        // not say it was unreachable.
+        ApiStatus.NetworkError => $"failed — connection problem with {host}",
         _ => "failed",
     };
 

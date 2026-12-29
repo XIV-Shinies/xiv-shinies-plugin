@@ -17,16 +17,19 @@ public enum TokenCheckState
     /// <summary>The token is wrong. Only the user can fix this.</summary>
     Invalid,
 
-    /// <summary>We could not ask. The token may be perfectly good.</summary>
+    /// <summary>The check got no verdict. The token may be perfectly good.</summary>
     Unreachable,
+
+    /// <summary>The plugin refused to send the check. Only a changed setting can fix this.</summary>
+    NotSent,
 }
 
 /// <summary>
 /// Interprets a <c>GET /me</c> probe for the onboarding wizard.
 /// </summary>
 /// <remarks>
-/// It separates <b>"your token is wrong"</b> from <b>"we could not ask"</b>. Merging them would blame
-/// the user for an outage, or leave them retrying a token that will never work.
+/// It separates <b>"your token is wrong"</b>, <b>"the check got no verdict"</b> and <b>"it was never
+/// sent"</b>. Merging them would blame the user for an outage, or leave them retrying what cannot work.
 /// </remarks>
 public static class TokenCheck
 {
@@ -38,9 +41,8 @@ public static class TokenCheck
         // A 401 never heals on retry: unknown, revoked, or malformed.
         ApiStatus.InvalidToken => TokenCheckState.Invalid,
 
-        // Never sent: the token failed its shape check, or the backend is one the client refuses.
-        // "Could not reach the server" would be false, and the fix is the user's either way.
-        ApiStatus.NotConfigured => TokenCheckState.Invalid,
+        // Every check starts with a well-formed token, so the backend setting stopped this, not the token.
+        ApiStatus.NotConfigured => TokenCheckState.NotSent,
 
         // A timeout, a 500, the kill switch, or an unknown status says nothing about the token.
         _ => TokenCheckState.Unreachable,

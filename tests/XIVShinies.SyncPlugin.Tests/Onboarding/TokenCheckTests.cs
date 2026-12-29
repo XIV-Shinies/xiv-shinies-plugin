@@ -4,8 +4,8 @@ using XIVShinies.SyncPlugin.Onboarding;
 
 namespace XIVShinies.SyncPlugin.Tests.Onboarding;
 
-// Turns a GET /me probe's outcome into what the wizard shows. What matters is "your token is wrong"
-// (only you can fix it) versus "we could not ask" (try again).
+// Turns a GET /me probe's outcome into what the wizard shows. What matters is the fix each one names:
+// a wrong token (replace it), no verdict (try again), or a check never sent (change a setting).
 public class TokenCheckTests
 {
     [Fact]
@@ -21,12 +21,11 @@ public class TokenCheckTests
         Assert.Equal(TokenCheckState.Invalid, TokenCheck.FromApiStatus(ApiStatus.InvalidToken));
     }
 
-    // A malformed token or a refused backend means nothing was sent, so "could not reach the server"
-    // would be wrong.
+    // Neither a new token nor another try fixes a check the plugin refused to send.
     [Fact]
-    public void A_request_that_was_never_sent_is_invalid_not_unreachable()
+    public void A_check_that_was_never_sent_is_neither_invalid_nor_unreachable()
     {
-        Assert.Equal(TokenCheckState.Invalid, TokenCheck.FromApiStatus(ApiStatus.NotConfigured));
+        Assert.Equal(TokenCheckState.NotSent, TokenCheck.FromApiStatus(ApiStatus.NotConfigured));
     }
 
     // None of these says anything about the token; do not blame the user for the server being down.

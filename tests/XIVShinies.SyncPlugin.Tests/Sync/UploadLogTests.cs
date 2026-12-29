@@ -448,7 +448,7 @@ public class UploadLogTests
     [InlineData(ApiStatus.InvalidToken, "refused — token rejected")]
     [InlineData(ApiStatus.RateLimited, "deferred — rate limited")]
     [InlineData(ApiStatus.SyncDisabled, "deferred — " + Host + " is not taking uploads")]
-    [InlineData(ApiStatus.NetworkError, "failed — could not reach " + Host)]
+    [InlineData(ApiStatus.NetworkError, "failed — connection problem with " + Host)]
     [InlineData(ApiStatus.ServerError, "failed")]
     public void Statuses_read_as_outcomes(ApiStatus status, string expected)
     {

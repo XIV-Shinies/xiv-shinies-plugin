@@ -456,7 +456,7 @@ public sealed class CrucibleUploadScheduler
     /// <remarks>
     /// The wait is at least <see cref="MinRetryWait"/>, doubled for each failure in a row, so no answer
     /// can become a tight loop. It applies even when the upload is no longer in flight: a 429 or 503
-    /// limits the token, and a network failure means the server is unreachable, whichever upload met it.
+    /// limits the token, and a network failure is about the connection, whichever upload met it.
     /// Only the part of the wait past that least wait can end on <see cref="SyncResumed"/>, so the least
     /// wait and any rate limit still hold.
     /// </remarks>

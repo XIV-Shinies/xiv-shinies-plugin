@@ -3,18 +3,19 @@ using XIVShinies.SyncPlugin.Onboarding;
 
 namespace XIVShinies.SyncPlugin.Tests.Onboarding;
 
-// Which message the token box shows, from both the server's last answer and what is typed.
+// Which message the token box shows, from both what the last check concluded and what is typed.
 public class TokenFeedbackTests
 {
     private const string ValidToken = "xvs_0123456789012345678901234567890123456789abc";
 
-    // Once the server has answered, its answer outranks what is in the box.
+    // Once a check has started, where it stands outranks what is in the box.
     [Theory]
     [InlineData(TokenCheckState.Checking, TokenFeedbackKind.Checking)]
     [InlineData(TokenCheckState.Valid, TokenFeedbackKind.Accepted)]
     [InlineData(TokenCheckState.Invalid, TokenFeedbackKind.Rejected)]
     [InlineData(TokenCheckState.Unreachable, TokenFeedbackKind.Unreachable)]
-    public void A_server_verdict_is_reported_as_it_stands(TokenCheckState check, TokenFeedbackKind expected)
+    [InlineData(TokenCheckState.NotSent, TokenFeedbackKind.NotSent)]
+    public void A_check_is_reported_as_it_stands(TokenCheckState check, TokenFeedbackKind expected)
     {
         Assert.Equal(expected, TokenFeedback.For(check, ValidToken));
     }

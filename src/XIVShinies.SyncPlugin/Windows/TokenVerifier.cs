@@ -118,7 +118,7 @@ internal sealed class TokenVerifier : IDisposable
         catch (Exception)
         {
             // ApiClient reports failures as statuses, so this is unexpected. Reported as Unknown, which
-            // TokenCheck shows as an unreachable server, rather than lost in a discarded task.
+            // TokenCheck reads as no verdict on the token, rather than lost in a discarded task.
             if (startedFor == generation)
                 result = new ApiResponse<MeResponse> { Status = ApiStatus.Unknown };
         }

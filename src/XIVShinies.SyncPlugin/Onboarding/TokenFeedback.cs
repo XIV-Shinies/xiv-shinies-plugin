@@ -23,12 +23,15 @@ public enum TokenFeedbackKind
     /// <summary>The server rejected the token. Only the user can fix it.</summary>
     Rejected,
 
-    /// <summary>The server could not be reached. The token may be perfectly good.</summary>
+    /// <summary>The check got no verdict on the token, which may be perfectly good.</summary>
     Unreachable,
+
+    /// <summary>The plugin refused to send the check, because of its own settings.</summary>
+    NotSent,
 }
 
 /// <summary>
-/// Chooses which message the token box shows, from what is typed and what the server last said.
+/// Chooses which message the token box shows, from what is typed and what the last check concluded.
 /// </summary>
 /// <remarks>The window only maps each kind to a color and a sentence.</remarks>
 public static class TokenFeedback
@@ -42,6 +45,7 @@ public static class TokenFeedback
         TokenCheckState.Valid => TokenFeedbackKind.Accepted,
         TokenCheckState.Invalid => TokenFeedbackKind.Rejected,
         TokenCheckState.Unreachable => TokenFeedbackKind.Unreachable,
+        TokenCheckState.NotSent => TokenFeedbackKind.NotSent,
 
         // Unchecked: an empty box needs an instruction, a malformed one a correction, and a
         // well-formed one a nudge to press Verify.

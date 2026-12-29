@@ -1553,8 +1553,8 @@ internal sealed class SyncManager : IDisposable
                 return;
             }
 
-            // A refusal only the user can fix is an answer too: the short retry is for a poll that could
-            // not reach the server, and asking again sooner only repeats the question.
+            // A refusal only the user can fix is an answer too: the short retry is for a failure that can
+            // clear on its own, and asking again sooner only repeats the question.
             answered = response.IsSuccess || RetryPolicy.RequiresUserAction(response.Status);
 
             if (response.IsSuccess)
