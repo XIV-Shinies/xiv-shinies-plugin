@@ -13,6 +13,9 @@
 # the previous run failed without posting anything.
 name: Announce
 
+# Each run is titled with its tag, so the list of runs shows which releases were announced.
+run-name: Announce ${{ inputs.tag }}
+
 on:
   workflow_dispatch:
     inputs:

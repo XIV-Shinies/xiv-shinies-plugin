@@ -92,7 +92,7 @@ digraph release_flow {
     tag [label="Post-merge: pull main,\ntag vX.Y.Z, push tag" shape=box];
     ci [label="release.yml verifies + publishes" shape=oval];
     verify [label="Verify the published release\n(asset URL, repo.json, in-game)" shape=box];
-    announce [label="LAST: maintainer approves,\nannounce.yml dispatched" shape=box style=bold];
+    announce [label="LAST: previous release announced?\nmaintainer approves,\nannounce.yml dispatched" shape=box style=bold];
 
     invoke -> preflight -> detect;
     detect -> a_gates [label="equal: A pending"];
@@ -195,9 +195,10 @@ digraph release_flow {
    - [ ] Watch the Release workflow publish the GitHub Release with XIVShinies.SyncPlugin.zip
    - [ ] Verify raw repo.json serves the new AssemblyVersion and the asset URL returns 200
    - [ ] In-game: the custom-repo install/update works via /xlplugins
-   - [ ] LAST, on the maintainer's explicit go-ahead: dispatch Announce
-         (`gh workflow run announce.yml -f tag=vX.Y.Z`) and watch it post in #releases
    ```
+
+   The checklist ends at the in-game check. The announcement is not a pull request item: it
+   has its own section below and waits for the maintainer's go-ahead.
 7. **Stop.** The user reviews CI and merges.
 
 ### Post-merge — tag and hand off to CI
@@ -219,17 +220,34 @@ moving it.
 ### The announcement — very last, and only on explicit approval
 
 The Discord announcement **never fires automatically**. It is the final step of the whole
-release, after every other post-merge box is verified:
+release, after every post-merge box is verified:
 
-1. Confirm the earlier checklist items are genuinely done: the Release workflow succeeded,
+1. Confirm the checklist items are genuinely done: the Release workflow succeeded,
    raw `repo.json` serves the new `AssemblyVersion`, the asset URL returns 200, and the
    in-game update worked.
-2. **Ask the maintainer for explicit approval to announce.** Verification passing is not
+2. **Confirm this is the next announcement due.** Announcements post in release order, and
+   a release whose announcement was held back is easy to forget. Find the release published
+   just before this one (a draft does not count), then look for its successful Announce run:
+
+   ```powershell
+   & "C:\Program Files\GitHub CLI\gh.exe" release list --limit 5 --json tagName,publishedAt,isDraft
+   & "C:\Program Files\GitHub CLI\gh.exe" run list --workflow announce.yml --limit 20 --json displayTitle,createdAt,conclusion,databaseId
+   ```
+
+   A run is titled with the tag it posted (`Announce vX.Y.Z`). A run titled plain `Announce`
+   names no tag; it counts for the previous release when it was created after that release
+   was published and before this one was. A failed run counts only when its log
+   (`gh run view <id> --log`) shows it posted before failing. With no run that counts, the
+   previous release was never announced: **stop and tell the maintainer**, who decides
+   whether it goes out first or is passed over; that answer is the approval for each
+   announcement it names, oldest first. Approval to announce this release, given before the
+   maintainer knew, does not cover posting out of order.
+3. **Ask the maintainer for explicit approval to announce.** Verification passing is not
    approval; a literal "yes, announce it" (or the maintainer dispatching the workflow
    themselves) is. If anything upstream looked wrong, or a coordinated release (for example
    the web app's) has not landed yet, hold here — an unannounced good release costs nothing,
    a premature announcement cannot be unposted.
-3. Only then dispatch: `gh workflow run announce.yml -f tag=vX.Y.Z`, and watch the run post
+4. Only then dispatch: `gh workflow run announce.yml -f tag=vX.Y.Z`, and watch the run post
    in #releases.
 
 `announce.yml` refuses a missing or draft release, and re-running it double-posts — re-run
@@ -263,6 +281,7 @@ beats a false record.
 | "Push the tag now, the PR will merge in a minute" | The tag must point at the merged squash commit, which does not exist until the merge. Wait. |
 | "CI is slow, I'll `gh pr merge` myself to speed it up" | The user merges release PRs. Stop at PR creation. |
 | "The release verified clean, I'll dispatch the announcement" | Verification is not approval. The maintainer says "announce it" — or dispatches it themselves — every time. |
+| "The older release can be announced afterwards" | Announcements post in release order. A previous release with no Announce run stops this one until the maintainer says which goes first. |
 | "The Announce run failed, re-run it" | A re-run double-posts if the first run reached Discord. Re-run only when the log proves nothing posted. |
 
 ## repo.json template (first release)
