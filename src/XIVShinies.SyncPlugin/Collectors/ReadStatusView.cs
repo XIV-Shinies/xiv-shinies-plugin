@@ -168,13 +168,20 @@ public static class ReadStatusView
         if (CollectSkipReasons.IsDeliberate(reason))
             return null;
 
-        if (CollectSkipReasons.Describe(reason, host) is { } hint)
+        var waiting = CollectSkipReasons.IsWaitingOnServer(reason);
+
+        // Only a sync replaces the reason, so it can outlast the wait: the server may have answered since.
+        var hint = waiting && row.ServerStateKnown
+            ? "not read yet — the next sync will try again."
+            : CollectSkipReasons.Describe(reason, host);
+
+        if (hint is not null)
         {
             return new SourceNote
             {
                 Label = row.DisplayName,
                 Text = $"{row.DisplayName}: {hint}",
-                Tone = SourceTone.Missing,
+                Tone = waiting ? SourceTone.Waiting : SourceTone.Missing,
             };
         }
 

@@ -98,7 +98,7 @@ The pipeline, in one pass:
 
 **Threading model:** game state is read only on the framework thread (collectors verify this
 at runtime); HTTP, JSON serialization, and retries run on background tasks; results cross back
-via volatile fields and atomic reference swaps, never locks on the draw path.
+via volatile fields, atomic reference swaps and short locks, none held during a request.
 
 ### Adding a collection — the extensibility contract
 

@@ -82,9 +82,11 @@ internal sealed class SyncManager : IDisposable
     // The settings window's upload log. In memory only; see UploadLog for why.
     private readonly UploadLog uploadLog = new();
 
-    // True once a /config poll for the current token has answered, successfully or not. Sweeps wait
-    // for it; see OnFrameworkUpdate.
-    private volatile bool firstConfigAnswerSeen;
+    /// <summary>
+    /// Holds sweeps while no config has arrived and <c>/config</c> has yet to answer (see
+    /// <see cref="OnFrameworkUpdate"/>). It takes its own lock.
+    /// </summary>
+    private readonly FirstConfigWait firstConfigWait = new();
 
     /// <summary>
     /// Counts saved token changes, so a <c>/config</c> answer for a replaced token is dropped (see
@@ -136,8 +138,8 @@ internal sealed class SyncManager : IDisposable
     private volatile bool configPollInFlight;
 
     /// <summary>
-    /// How many <c>/config</c> polls have started, so each poll knows its number and a refusal or a
-    /// press can note how many had started before it (see <see cref="ConfigPollsStarted"/>).
+    /// How many <c>/config</c> polls have started, so each poll knows its number and a wait for a later
+    /// one can note how many had started before it (see <see cref="ConfigPollsStarted"/>).
     /// </summary>
     /// <remarks>
     /// Written only on the framework thread, where every poll starts, and read from the upload tasks.
@@ -155,8 +157,8 @@ internal sealed class SyncManager : IDisposable
     /// answers.
     /// </summary>
     /// <remarks>
-    /// Separate from <see cref="firstConfigAnswerSeen"/>, which latches until the token changes, so a
-    /// second Verify press after pasting a different token still waits.
+    /// Separate from <see cref="firstConfigWait"/>, which holds from load, before the wizard asks for
+    /// anything, and which a second Verify press on the same token does not start again.
     /// </remarks>
     private volatile bool onboardingConfigPending;
 
@@ -265,7 +267,7 @@ internal sealed class SyncManager : IDisposable
     /// </remarks>
     private volatile int sessionGeneration;
 
-    // Framework-thread fields, from here through nextConfigPollAt (see the threading rules above).
+    // Framework-thread fields, from here through lastConfigPollStartedAt (see the threading rules above).
     // The constructor's OnLogin call also writes them, before any handler is subscribed.
 
     /// <summary>The character to attribute uploads to. Null whenever nobody is logged in.</summary>
@@ -292,6 +294,9 @@ internal sealed class SyncManager : IDisposable
 
     /// <summary>When the next <c>/config</c> poll is due; null means at the first opportunity.</summary>
     private DateTimeOffset? nextConfigPollAt;
+
+    /// <summary>When the last <c>/config</c> poll started, or null when none has.</summary>
+    private DateTimeOffset? lastConfigPollStartedAt;
 
     /// <summary>
     /// Why each category was omitted the last time a pass ran it, keyed by category. Merged across
@@ -447,6 +452,23 @@ internal sealed class SyncManager : IDisposable
 
     /// <summary>True while an upload is on the wire, so the Sync now button can show it.</summary>
     public bool UploadInFlight => uploadInFlight;
+
+    /// <summary>
+    /// True while a "Sync now" press waits for <c>/config</c> to answer (see
+    /// <see cref="AskForFirstConfig"/>), so its button can show it.
+    /// </summary>
+    /// <remarks>
+    /// False through a halt, which can stop the poll that would end the wait (see
+    /// <see cref="SyncTickPlan.PollSurvivesHalt"/>): a button that stayed busy would refuse the press that
+    /// lifts the halt. False too while <see cref="UploadGate.CanContactServer"/> lets no poll run, and
+    /// after a logout, which drops the press's sweep.
+    /// </remarks>
+    public bool PressAwaitingConfig =>
+        firstConfigWait.HoldsPress
+        && loggedIn
+        && remoteConfig is null
+        && !blockedPendingUserAction
+        && UploadGate.CanContactServer(settings);
 
     /// <summary>
     /// True while the server has asked the plugin to wait before its next upload, so a "Sync now"
@@ -648,12 +670,13 @@ internal sealed class SyncManager : IDisposable
         }
     }
 
-    /// <summary>Queues an immediate full sweep, as when the user presses "Sync now".</summary>
+    /// <summary>Queues a full sweep, as when the user presses "Sync now".</summary>
     /// <remarks>
     /// Clears the user-action halt, since a press says the user fixed it. Any backoff still holds: a
-    /// button must not become a way to hammer a server that said stop. While the website has syncing
-    /// switched off, the press asks <c>/config</c> once instead, and sweeps only if the answer says
-    /// syncing is back on (see <see cref="PausedPress"/>).
+    /// button must not become a way to hammer a server that said stop. The sweep waits for a new
+    /// <c>/config</c> answer while no config has arrived (see <see cref="AskForFirstConfig"/>), and while
+    /// the website has syncing switched off, when it goes only if syncing is back on (see
+    /// <see cref="PausedPress"/>).
     /// </remarks>
     public void RequestManualSync()
     {
@@ -692,8 +715,30 @@ internal sealed class SyncManager : IDisposable
                 return;
             }
 
+            AskForFirstConfig(now, pressed: true);
             scheduler.Request(SyncTrigger.Manual, now);
         });
+    }
+
+    /// <summary>
+    /// Asks <c>/config</c> again and holds sweeps until it answers, when no config has arrived yet.
+    /// </summary>
+    /// <remarks>
+    /// The last answer may have been a refusal, whose next poll is a full interval away. The press or
+    /// logout that lifted its halt would otherwise let a sweep through without a config, and one left with
+    /// nothing to upload never meets the refusal again. Framework thread only: it writes
+    /// <see cref="nextConfigPollAt"/>.
+    /// </remarks>
+    /// <param name="now">The current moment.</param>
+    /// <param name="pressed">Whether a "Sync now" press asks, rather than a login.</param>
+    private void AskForFirstConfig(DateTimeOffset now, bool pressed)
+    {
+        if (remoteConfig is not null)
+            return;
+
+        firstConfigWait.Begin(configPollsStarted, pressed);
+        nextConfigPollAt = SyncTickPlan.BringPollForward(
+            nextConfigPollAt, SyncTickPlan.SoonestPoll(lastConfigPollStartedAt, now));
     }
 
     /// <summary>
@@ -714,7 +759,7 @@ internal sealed class SyncManager : IDisposable
 
             tokenGeneration++;
             remoteConfig = null;
-            firstConfigAnswerSeen = false;
+            firstConfigWait.BeginForNewToken(configPollsStarted);
 
             // Due now; a poll still in flight for the old token delays it until that one ends.
             nextConfigPollAt = null;
@@ -783,10 +828,14 @@ internal sealed class SyncManager : IDisposable
     /// </summary>
     private void OnLogin()
     {
-        loginSettledAt = timeProvider.GetUtcNow() + LoginSettleDelay;
+        var now = timeProvider.GetUtcNow();
+
+        loginSettledAt = now + LoginSettleDelay;
         identityAttempts = 0;
         identityCaptureGaveUp = false;
         loggedIn = true;
+
+        AskForFirstConfig(now, pressed: false);
     }
 
     /// <summary>
@@ -814,7 +863,7 @@ internal sealed class SyncManager : IDisposable
 
         // The halt's most common cause, a character the server would not match, leaves with the
         // character; kept, it would silently block the next character's login sync. A revoked token
-        // halts again on the next login sync: a request or two per relog, never a loop.
+        // halts again at the next login: a request or two per relog, never a loop.
         blockedPendingUserAction = false;
 
         // Responses still in flight discard themselves when they land; see sessionGeneration.
@@ -947,6 +996,10 @@ internal sealed class SyncManager : IDisposable
     /// </summary>
     private void OnFrameworkUpdate(IFramework _)
     {
+        // Read before the halt and the config, both of which a poll writes before it ends this wait. A
+        // refusal landing mid-frame then holds the sweep until the next frame, which sees its halt.
+        var awaitingFirstConfig = firstConfigWait.Waiting;
+
         // SyncTickPlan decides how much of this frame runs and which halts the poll survives.
         var plan = SyncTickPlan.Decide(
             UploadGate.CanContactServer(settings),
@@ -974,9 +1027,8 @@ internal sealed class SyncManager : IDisposable
 
         CaptureIdentityIfSettled(now);
 
-        // Hold sweeps until the current token's first config poll answers, either way, or the first sweep
-        // has no item manifest and skips items. The trigger stays queued, so this costs one round trip.
-        if (remoteConfig is null && !firstConfigAnswerSeen)
+        // FirstConfigWait says why a sweep waits. The trigger stays queued, so it is late, never lost.
+        if (config is null && awaitingFirstConfig)
             return;
 
         if (identity is null || uploadInFlight)
@@ -1492,8 +1544,13 @@ internal sealed class SyncManager : IDisposable
     /// <summary>Fetches <c>/config</c> when it is due, adopting the server's cadence and manifest.</summary>
     private void PollConfigIfDue(DateTimeOffset now)
     {
-        if (nextConfigPollAt is { } dueAt && now < dueAt)
+        // The flag first: a poll ends the wait before it clears the flag, so the wait read after it is
+        // current.
+        if (configPollInFlight
+            || !SyncTickPlan.PollIsDue(nextConfigPollAt, now, firstConfigWait.Waiting))
+        {
             return;
+        }
 
         StartConfigPoll(now);
     }
@@ -1511,6 +1568,7 @@ internal sealed class SyncManager : IDisposable
             return;
 
         nextConfigPollAt = now + ConfigPollInterval;
+        lastConfigPollStartedAt = now;
         configPollInFlight = true;
 
         // Numbered as it starts (see configPollsStarted). The framework thread is the only writer, so
@@ -1533,8 +1591,8 @@ internal sealed class SyncManager : IDisposable
         // An answer for a replaced token is dropped whole: its switches belong to another account.
         bool ForCurrentToken() => tokenFor == tokenGeneration;
 
-        // The finally reads this to choose the full interval or the short retry, so every exit follows
-        // one rule.
+        // The finally reads this to choose the full interval or the short retry, and to tell
+        // FirstConfigWait whether the poll failed, so every exit follows one rule.
         var answered = false;
 
         // The answer's `enabled`, or null when no config came back. The finally settles a press made
@@ -1644,10 +1702,8 @@ internal sealed class SyncManager : IDisposable
         }
         finally
         {
-            // Any answer for the current token, even a failure or cancellation, releases the
-            // first-sweep hold. The upload will surface whatever is wrong with the server.
-            if (ForCurrentToken())
-                firstConfigAnswerSeen = true;
+            // Releases the sweeps held for it, if this poll counts for them (see FirstConfigWait).
+            firstConfigWait.Finished(pollNumber, failed: !answered);
 
             // Any answer ends the wizard's wait; see OnboardingConfigPending.
             onboardingConfigPending = false;

@@ -158,10 +158,14 @@ internal sealed partial class MainWindow
                 DrawWarning("That token was not recognized. Generate a new one and paste it here.");
                 break;
 
-            // A rate limit or a server error lands here too, so the sentence names no cause.
+            // A rate limit or a server error lands here too, so the sentence names no cause. Not red,
+            // which would read as a verdict on the token.
             case TokenFeedbackKind.Unreachable:
-                DrawWarning(
-                    $"Could not check your token with {BackendHost()}. The token may be fine — try again.");
+                DrawIconedText(
+                    FontAwesomeIcon.QuestionCircle,
+                    Widgets.CautionColor,
+                    $"Could not check your token with {BackendHost()}. The token may be fine — try again.",
+                    Widgets.InlineIconScale);
                 break;
 
             // Neither a new token nor another try would help. BackendUrl words which setting is at fault.

@@ -34,7 +34,7 @@ seconds of the unlock, because the game announces those the moment they happen. 
 need your Achievements window opened at least once each session first, since the game loads
 that list only then.
 
-Everything else travels with the periodic full sync, or immediately when you press
+Everything else travels with the periodic full sync, or sooner when you press
 **Sync now**: **Tracked items** (the item counts that prove relic progress), **Quest
 progress**, **Triple Triad cards**, **Triple Triad NPCs**, **Occult records**, **Phantom
 Blue Mage spells**, **Gear & glamour storage** and **Character appearance**. **Phantom jobs** are

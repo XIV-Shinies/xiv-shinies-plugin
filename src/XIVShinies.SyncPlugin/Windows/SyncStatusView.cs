@@ -156,10 +156,10 @@ public static class SyncStatusView
     /// beneath the read-status panel.
     /// </summary>
     /// <remarks>
-    /// Three states beyond <see cref="ManualSyncWouldDoNothing"/> must not promise an immediate update:
-    /// while the character is being read a press merges into the login sync, during a pause it syncs
-    /// only if the website has turned syncing back on, and during a server-requested wait it uploads
-    /// nothing until the wait ends. The character wait stays out of
+    /// False in <see cref="ManualSyncWouldDoNothing"/>'s states, and in three more where a press may
+    /// bring no upload sooner: while the character is being read it merges into the login sync, during a
+    /// pause it syncs only if the website has turned syncing back on, and during a server-requested wait
+    /// it uploads nothing until the wait ends. The character wait stays out of
     /// <see cref="ManualSyncWouldDoNothing"/> because a server-requested wait still needs its line
     /// there (see <see cref="NeedsWaitLine"/>). A halt still offers the press during a wait, since the
     /// press lifts it; neither sentence draws during a halt, so only the button carries that answer
@@ -258,7 +258,7 @@ public static class SyncStatusView
             ? $"Most new unlocks upload within seconds. Everything else syncs automatically every {interval}"
             : $"Your collections sync automatically every {interval}";
 
-        return syncNowOffered ? $"{schedule} — press Sync now to update immediately." : $"{schedule}.";
+        return syncNowOffered ? $"{schedule} — press Sync now to update sooner." : $"{schedule}.";
     }
 
     /// <summary>

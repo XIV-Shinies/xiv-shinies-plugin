@@ -178,9 +178,9 @@ public static class SourceNoteText
 /// source or scan state produced it.
 /// </summary>
 /// <remarks>
-/// The window maps each tone to a color, an icon and a form: <see cref="Missing"/> draws as a full
-/// line, every other tone as a chip. It switches on the tone, never a source name or wire state, so a
-/// new source's notes render without touching the drawing code.
+/// The window maps each tone to a color, an icon and a form: <see cref="Missing"/> and
+/// <see cref="Waiting"/> draw as a full line, every other tone as a chip. It switches on the tone,
+/// never a source name or wire state, so a new source's notes render without touching the drawing code.
 /// </remarks>
 public enum SourceTone
 {
@@ -195,8 +195,17 @@ public enum SourceTone
     /// </summary>
     Cached,
 
-    /// <summary>A gap the user can close: the source, or part of it, has contributed nothing yet.</summary>
+    /// <summary>
+    /// The source, or part of it, was not read. The line names what the player can do about it, if
+    /// anything.
+    /// </summary>
     Missing,
+
+    /// <summary>
+    /// Not read yet: what to read comes from the server and had not arrived. The plugin tries again on
+    /// its own, so the player has nothing to do and the line is never an alarm.
+    /// </summary>
+    Waiting,
 
     /// <summary>
     /// The game never exposes this source to plugins, and no player action changes that. A muted chip,
@@ -212,8 +221,8 @@ public enum SourceTone
 /// <remarks>
 /// The window prints what it is handed, with no branch on source or scan state; the tone picks the
 /// form. Hover may hide optional information, never what the user needs to know: <see cref="Detail"/>
-/// is hover-only, and the always-visible <see cref="Text"/> carries a gap and what resolves it. A test
-/// sweeps the copy set so every Missing note has <see cref="Text"/>; one without it draws as a chip.
+/// is hover-only, and the always-visible <see cref="Text"/> carries a gap and what resolves it. A
+/// Missing or Waiting note without <see cref="Text"/> draws as a chip.
 /// </remarks>
 public sealed record SourceNote
 {
@@ -225,7 +234,7 @@ public sealed record SourceNote
 
     /// <summary>
     /// The full line's sentence, written for a player and never a raw wire string. Present on every
-    /// Missing note.
+    /// Missing and Waiting note.
     /// </summary>
     public string? Text { get; init; }
 

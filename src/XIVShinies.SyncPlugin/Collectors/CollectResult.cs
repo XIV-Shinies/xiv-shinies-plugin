@@ -198,6 +198,13 @@ public static class CollectSkipReasons
     /// <param name="reason">The skip reason.</param>
     public static bool IsDeliberate(string reason) =>
         reason is Disabled or ManifestNotOffered or NothingSeenYet;
+
+    /// <summary>
+    /// True when the category was skipped because what it should read had not arrived from the server (see
+    /// <see cref="SourceTone.Waiting"/>).
+    /// </summary>
+    /// <param name="reason">The skip reason.</param>
+    public static bool IsWaitingOnServer(string reason) => reason is NoRemoteConfig;
 }
 
 /// <summary>

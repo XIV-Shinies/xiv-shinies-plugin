@@ -33,6 +33,65 @@ public class SyncTickPlanTests
         Assert.Null(SyncTickPlan.BringPollForward(due: null, soon));
     }
 
+    // However fast Sync now is pressed, the polls it asks for keep PausedPress's gap. The last row is a
+    // clock that jumped back an hour, which must not hold the poll off by an hour.
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-4, 6)]
+    [InlineData(-10, 0)]
+    [InlineData(-600, 0)]
+    [InlineData(3600, 0)]
+    public void A_poll_asked_for_again_keeps_the_gap_from_the_last_one(
+        int lastStartedInSeconds, int expectedInSeconds)
+    {
+        var now = new DateTimeOffset(2026, 10, 20, 20, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(
+            now.AddSeconds(expectedInSeconds),
+            SyncTickPlan.SoonestPoll(now.AddSeconds(lastStartedInSeconds), now));
+    }
+
+    [Fact]
+    public void A_poll_asked_for_before_any_has_started_may_start_at_once()
+    {
+        var now = new DateTimeOffset(2026, 10, 20, 20, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(now, SyncTickPlan.SoonestPoll(lastStartedAt: null, now));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(1800, false)]
+    public void A_poll_is_due_once_its_time_comes(int dueInSeconds, bool expected)
+    {
+        var now = new DateTimeOffset(2026, 10, 20, 20, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(expected, SyncTickPlan.PollIsDue(now.AddSeconds(dueInSeconds), now, sweepsWait: false));
+    }
+
+    [Fact]
+    public void A_poll_with_no_time_set_is_due()
+    {
+        var now = new DateTimeOffset(2026, 10, 20, 20, 0, 0, TimeSpan.Zero);
+
+        Assert.True(SyncTickPlan.PollIsDue(due: null, now, sweepsWait: false));
+    }
+
+    // Sweeps wait for a poll due within the gap. One due later means the clock jumped backwards, and
+    // sweeps and the Sync now button would wait out the jump.
+    [Theory]
+    [InlineData(6, false)]
+    [InlineData(10, false)]
+    [InlineData(3606, true)]
+    public void A_poll_sweeps_wait_for_is_never_held_off_past_the_gap(int dueInSeconds, bool expected)
+    {
+        var now = new DateTimeOffset(2026, 10, 20, 20, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(expected, SyncTickPlan.PollIsDue(now.AddSeconds(dueInSeconds), now, sweepsWait: true));
+    }
+
     // SyncTickPlan.PollSurvivesHalt says why these halts leave the poll worth making. No halt at all
     // is not a refusal.
     [Theory]
