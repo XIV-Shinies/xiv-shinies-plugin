@@ -6,7 +6,7 @@ using XIVShinies.SyncPlugin.Api;
 namespace XIVShinies.SyncPlugin.Windows;
 
 /// <summary>
-/// Runs the <c>GET /me</c> probe for the onboarding wizard, off the framework thread.
+/// Runs the <c>GET /me</c> probe for the token box, off the framework thread.
 /// </summary>
 /// <remarks>
 /// Awaiting HTTP in <c>Draw()</c> would stall the game, so the probe runs as a background task and a
@@ -27,7 +27,7 @@ internal sealed class TokenVerifier : IDisposable
     /// The probe's answer, or null while none has arrived. Written by the background task, read by
     /// the draw thread.
     /// </summary>
-    private volatile ApiResponse<MeResponse>? result;
+    private volatile ParkedAnswer? result;
 
     /// <summary>True while a probe is running. Shared across threads like <see cref="result"/>.</summary>
     private volatile bool inFlight;
@@ -38,9 +38,10 @@ internal sealed class TokenVerifier : IDisposable
     /// </summary>
     /// <remarks>
     /// A probe cannot be recalled, so without this an answer for an edited-away token would show
-    /// "Token accepted" beside one never checked.
+    /// "Token accepted" beside one never checked. Only the draw thread touches it, so no edit can land
+    /// between comparing it and handing the answer out.
     /// </remarks>
-    private volatile int generation;
+    private int generation;
 
     public TokenVerifier(ApiClient apiClient)
     {
@@ -60,7 +61,7 @@ internal sealed class TokenVerifier : IDisposable
         result = null;
         inFlight = true;
 
-        // Captured now, so the task compares against the question it was started for.
+        // Captured now, so the answer carries the question its probe was started for.
         var startedFor = ++generation;
 
         // No token for Task.Run: a canceled one would skip the delegate, and with it the `finally`
@@ -71,14 +72,14 @@ internal sealed class TokenVerifier : IDisposable
     /// <summary>
     /// Takes the probe's answer if one has arrived, clearing it so it is consumed exactly once.
     /// </summary>
-    /// <returns>The answer, or null when none is waiting.</returns>
+    /// <returns>The answer, or null when none is waiting or it is to an old question.</returns>
     public ApiResponse<MeResponse>? TakeResult()
     {
-        var answer = result;
-        if (answer is not null)
-            result = null;
+        if (result is not { } parked)
+            return null;
 
-        return answer;
+        result = null;
+        return parked.StartedFor == generation ? parked.Response : null;
     }
 
     /// <summary>
@@ -106,10 +107,7 @@ internal sealed class TokenVerifier : IDisposable
         try
         {
             var answer = await apiClient.GetMeAsync(lifetimeToken).ConfigureAwait(false);
-
-            // After an edit, publishing this would vouch for a token never checked.
-            if (startedFor == generation)
-                result = answer;
+            result = new ParkedAnswer(startedFor, answer);
         }
         catch (OperationCanceledException)
         {
@@ -119,8 +117,8 @@ internal sealed class TokenVerifier : IDisposable
         {
             // ApiClient reports failures as statuses, so this is unexpected. Reported as Unknown, which
             // TokenCheck reads as no verdict on the token, rather than lost in a discarded task.
-            if (startedFor == generation)
-                result = new ApiResponse<MeResponse> { Status = ApiStatus.Unknown };
+            result = new ParkedAnswer(
+                startedFor, new ApiResponse<MeResponse> { Status = ApiStatus.Unknown });
         }
         finally
         {
@@ -128,4 +126,7 @@ internal sealed class TokenVerifier : IDisposable
             inFlight = false;
         }
     }
+
+    /// <summary>An answer, with the generation its probe was started for.</summary>
+    private sealed record ParkedAnswer(int StartedFor, ApiResponse<MeResponse> Response);
 }

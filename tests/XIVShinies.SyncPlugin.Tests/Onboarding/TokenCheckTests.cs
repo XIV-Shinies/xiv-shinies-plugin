@@ -1,3 +1,4 @@
+using System;
 using Xunit;
 using XIVShinies.SyncPlugin.Api;
 using XIVShinies.SyncPlugin.Onboarding;
@@ -28,16 +29,17 @@ public class TokenCheckTests
         Assert.Equal(TokenCheckState.NotSent, TokenCheck.FromApiStatus(ApiStatus.NotConfigured));
     }
 
-    // None of these says anything about the token; do not blame the user for the server being down.
-    [Theory]
-    [InlineData(ApiStatus.NetworkError)]
-    [InlineData(ApiStatus.ServerError)]
-    [InlineData(ApiStatus.SyncDisabled)]
-    [InlineData(ApiStatus.RateLimited)]
-    [InlineData(ApiStatus.Unknown)]
-    [InlineData(ApiStatus.MethodNotAllowed)]
-    public void A_failure_that_says_nothing_about_the_token_is_unreachable(ApiStatus status)
+    // Every other status says nothing about the token, so none may blame the user.
+    [Fact]
+    public void A_failure_that_says_nothing_about_the_token_is_unreachable()
     {
-        Assert.Equal(TokenCheckState.Unreachable, TokenCheck.FromApiStatus(status));
+        foreach (var status in Enum.GetValues<ApiStatus>())
+        {
+            if (status is ApiStatus.Ok or ApiStatus.InvalidToken or ApiStatus.NotConfigured)
+                continue;
+
+            Assert.Equal(
+                (status, TokenCheckState.Unreachable), (status, TokenCheck.FromApiStatus(status)));
+        }
     }
 }

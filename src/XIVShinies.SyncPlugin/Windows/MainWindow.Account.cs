@@ -103,8 +103,7 @@ internal sealed partial class MainWindow
                 if (tokenChanged)
                     syncManager.NotifyTokenChanged();
 
-                onboarding.BeginTokenCheck();
-                verifier.Start();
+                StartTokenCheck();
             }
 
             DrawTokenCheckFeedback();
@@ -262,8 +261,8 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Probes a saved, usable token once per session when the Account panel first opens, so it
-    /// shows the token's real state without a Verify press.
+    /// While the Account panel is open, checks the saved token unless a check has already started this
+    /// session, so the panel shows the token's real state without a Verify press.
     /// </summary>
     /// <remarks>
     /// Unlike a Verify press, this is automatic, so it goes through the upload gate like every other
@@ -271,23 +270,17 @@ internal sealed partial class MainWindow
     /// </remarks>
     private void TryAutoVerifyToken()
     {
-        if (sessionTokenProbeRequested || verifier.InFlight)
-            return;
-
-        // A probe already answered this session, most likely the wizard's.
-        if (account is not null)
+        if (!tokenCheckedThisSession
+            && UploadGate.CanCheckTokenUnprompted(configuration.Settings, tokenInput))
         {
-            sessionTokenProbeRequested = true;
-            return;
+            StartTokenCheck();
         }
+    }
 
-        if (!UploadGate.CanContactServer(configuration.Settings)
-            || !TokenFormat.IsWellFormed(tokenInput))
-        {
-            return;
-        }
-
-        sessionTokenProbeRequested = true;
+    /// <summary>Starts a check of the saved token, pressed or automatic.</summary>
+    private void StartTokenCheck()
+    {
+        tokenCheckedThisSession = true;
         onboarding.BeginTokenCheck();
         verifier.Start();
     }
