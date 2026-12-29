@@ -7,6 +7,12 @@ as the GitHub release notes for that version: the release workflow copies the to
 verbatim into the release it publishes. Sections are added by the release flow (see
 `.claude/skills/releasing/`), one per release, immediately under this line.
 
+## v0.12.1 — 2026-12-29
+
+- Give the right reason when a sync or token check fails
+- Explain why syncing stopped when your token is refused
+- Stop drawing waits and unanswered token checks in red
+
 ## v0.12.0 — 2026-12-28
 
 - Sync Phantom Blue Mage spells to the Occult Crescent tool
