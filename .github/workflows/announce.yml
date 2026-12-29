@@ -23,15 +23,20 @@ on:
         description: "Published release tag to announce (vX.Y.Z)"
         required: true
         type: string
+      out_of_order:
+        description: "Post even if this is not the next release due an announcement"
+        type: boolean
+        default: false
 
 jobs:
   announce:
     runs-on: ubuntu-latest
 
-    # Reading the release needs only the default read scope; this workflow never writes to
-    # the repository.
+    # Read scopes only, for the release and the list of earlier runs; this workflow never writes
+    # to the repository.
     permissions:
       contents: read
+      actions: read
 
     defaults:
       run:
@@ -69,6 +74,15 @@ jobs:
           if ($release.isDraft) {
             throw "The $($env:TAG) release is still a draft; publish it before announcing."
           }
+
+      # out_of_order is the maintainer's decision to pass a release over, or to post one older than
+      # the newest announced release.
+      - name: Verify this is the next announcement due
+        if: ${{ !inputs.out_of_order }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: node .github/scripts/check-announcement-order.mjs $env:TAG
 
       # The release's fields are read back from the GitHub API and cross into the Node
       # script as environment variables — the body is arbitrary changelog markdown and must

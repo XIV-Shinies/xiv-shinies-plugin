@@ -261,6 +261,15 @@ Be honest about this split; do not fake it.
   buttons, or the first-run wizard, never automatically on load. Use the Windowing API
   (`WindowSystem`) for every window.
 
+## Player-facing text
+
+- **Name the website by its address, never "the server".** Text the plugin draws gets the address
+  from `BackendUrl.DisplayHost`, because the backend URL is a setting. The sentences for something
+  the website has switched off, or does not offer, come from `ServerOffCopy`. A collection's own
+  copy writes `HostPlaceholder.Token`, and the surface that draws it fills in the address.
+- **A sentence about a control is true in every state that control can reach.** When a state would
+  make it false, reword the sentence rather than add a mechanism to back it.
+
 ## Dalamud compliance (gates official-repo approval)
 
 The plugin targets eventual submission to the official Dalamud repo, whose review enforces
@@ -384,7 +393,8 @@ Project-scoped skills live in `.claude/skills/`:
   separate, manually-dispatched workflow (`announce.yml`) run as the release's very last
   step and **only with the maintainer's explicit approval** — it carries the release notes,
   with screenshots attached from `images/releases/vX.Y.Z/` when that folder is committed
-  before the release PR merges.
+  before the release PR merges. The workflow refuses a release that is not the next one due an
+  announcement unless it is dispatched with `out_of_order`.
   Releases are never built or published from a developer machine. Official-repo submission (later) still needs a `manifest.toml` placed
   under `testing/live/` in DalamudPluginsD17 (new plugins start on the testing track), one
   plugin per PR, and the AI-use level (**copilot**) disclosed in that PR's description; the
